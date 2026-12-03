@@ -7,6 +7,13 @@ import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import {
+  commercialLookups,
+  labelCompany,
+  labelVariant,
+  labelWarehouse,
+} from "@/shared/commercial/lookups";
+import { EntitySelect } from "@/shared/commercial/EntitySelect";
 
 export function SalesOrderHubPage() {
   const [companyId, setCompanyId] = useState("");
@@ -23,14 +30,16 @@ export function SalesOrderHubPage() {
   const [ok, setOk] = useState<string | null>(null);
   const [lastOrder, setLastOrder] = useState<SalesOrderDto | null>(null);
   const [orders, setOrders] = useState<SalesOrderDto[]>([]);
+  const [companyOpts, setCompanyOpts] = useState<{ value: string; label: string }[]>([]);
+  const [variantOpts, setVariantOpts] = useState<{ value: string; label: string }[]>([]);
+  const [whOpts, setWhOpts] = useState<{ value: string; label: string }[]>([]);
 
   const loadOrders = useCallback(async () => {
     setLoadingList(true);
     try {
-      const rows = await salesService.listOrders();
-      setOrders(rows);
+      setOrders(await salesService.listOrders());
     } catch {
-      /* list may 403 until view permission */
+      /* ignore */
     } finally {
       setLoadingList(false);
     }
@@ -38,6 +47,16 @@ export function SalesOrderHubPage() {
 
   useEffect(() => {
     void loadOrders();
+    void (async () => {
+      const [cos, vars, whs] = await Promise.all([
+        commercialLookups.companies(),
+        commercialLookups.variants(),
+        commercialLookups.warehouses(),
+      ]);
+      setCompanyOpts(cos.map((c) => ({ value: c.company_id, label: labelCompany(c) })));
+      setVariantOpts(vars.map((v) => ({ value: v.product_variant_id, label: labelVariant(v) })));
+      setWhOpts(whs.map((w) => ({ value: w.warehouse_id, label: labelWarehouse(w) })));
+    })();
   }, [loadOrders]);
 
   const onCreate = async () => {
@@ -80,10 +99,10 @@ export function SalesOrderHubPage() {
     try {
       const order = await salesService.confirmOrder(orderId);
       setLastOrder(order);
-      setOk("سفارش تأیید شد (رزرو موجودی در صورت موجودی و warehouse_id).");
+      setOk("سفارش تأیید شد (رزرو در صورت warehouse_id و موجودی).");
       await loadOrders();
     } catch {
-      setError("تأیید سفارش ناموفق بود (موجودی، warehouse_id یا مجوز).");
+      setError("تأیید سفارش ناموفق بود.");
     } finally {
       setConfirming(false);
     }
@@ -91,11 +110,7 @@ export function SalesOrderHubPage() {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      <PageHeader
-        title="خرید و فروش"
-        description="سفارش فروش با product_variant_id — لیست + ایجاد + تأیید"
-      />
-
+      <PageHeader title="خرید و فروش" description="سفارش فروش — لیست + ایجاد + تأیید" />
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {ok ? <p className="text-sm text-emerald-600 dark:text-emerald-400">{ok}</p> : null}
 
@@ -148,17 +163,15 @@ export function SalesOrderHubPage() {
 
       <div className="grid max-w-xl gap-4 rounded-lg border border-border/70 p-4">
         <h2 className="text-sm font-medium">سفارش جدید</h2>
+        <EntitySelect
+          id="so-company"
+          label="شرکت"
+          value={companyId}
+          onChange={setCompanyId}
+          options={companyOpts}
+        />
         <div className="space-y-2">
-          <Label htmlFor="so-company">شناسه شرکت</Label>
-          <Input
-            id="so-company"
-            className="font-mono text-xs"
-            value={companyId}
-            onChange={(e) => setCompanyId(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="so-customer">شناسه مشتری</Label>
+          <Label htmlFor="so-customer">شناسه مشتری (party)</Label>
           <Input
             id="so-customer"
             className="font-mono text-xs"
@@ -175,42 +188,28 @@ export function SalesOrderHubPage() {
             onChange={(e) => setCurrencyId(e.target.value)}
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="so-wh">انبار (برای تأیید/رزرو)</Label>
-          <Input
-            id="so-wh"
-            className="font-mono text-xs"
-            value={warehouseId}
-            onChange={(e) => setWarehouseId(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="so-variant">product_variant_id</Label>
-          <Input
-            id="so-variant"
-            className="font-mono text-xs"
-            value={variantId}
-            onChange={(e) => setVariantId(e.target.value)}
-          />
-        </div>
+        <EntitySelect
+          id="so-wh"
+          label="انبار (برای تأیید)"
+          value={warehouseId}
+          onChange={setWarehouseId}
+          options={whOpts}
+        />
+        <EntitySelect
+          id="so-variant"
+          label="Variant"
+          value={variantId}
+          onChange={setVariantId}
+          options={variantOpts}
+        />
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="so-qty">تعداد</Label>
-            <Input
-              id="so-qty"
-              type="number"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-            />
+            <Input id="so-qty" type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
           </div>
           <div className="space-y-2">
             <Label htmlFor="so-price">قیمت واحد</Label>
-            <Input
-              id="so-price"
-              type="number"
-              value={unitPrice}
-              onChange={(e) => setUnitPrice(e.target.value)}
-            />
+            <Input id="so-price" type="number" value={unitPrice} onChange={(e) => setUnitPrice(e.target.value)} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

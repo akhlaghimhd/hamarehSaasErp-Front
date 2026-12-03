@@ -15,6 +15,8 @@ import {
   SheetTitle,
 } from "@/shared/components/ui/sheet";
 import { PageHeader } from "@/shared/components/layout/page-header";
+import { commercialLookups, labelCompany } from "@/shared/commercial/lookups";
+import { EntitySelect } from "@/shared/commercial/EntitySelect";
 
 export function InventoryHubPage() {
   const [warehouses, setWarehouses] = useState<WarehouseDto[]>([]);
@@ -28,6 +30,7 @@ export function InventoryHubPage() {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [companyOpts, setCompanyOpts] = useState<{ value: string; label: string }[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,6 +51,9 @@ export function InventoryHubPage() {
 
   useEffect(() => {
     void load();
+    void commercialLookups.companies().then((cos) =>
+      setCompanyOpts(cos.map((c) => ({ value: c.company_id, label: labelCompany(c) })))
+    );
   }, [load]);
 
   const resetForm = () => {
@@ -101,9 +107,7 @@ export function InventoryHubPage() {
         }
       />
 
-      {error ? (
-        <p className="text-sm text-destructive">{error}</p>
-      ) : null}
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
       <section className="space-y-2">
         <h2 className="text-sm font-medium">انبارها</h2>
@@ -175,19 +179,16 @@ export function InventoryHubPage() {
           </SheetHeader>
           <div className="mt-6 space-y-4">
             {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
-            <div className="space-y-2">
-              <Label htmlFor="inv-company">شناسه شرکت (UUID)</Label>
-              <Input
-                id="inv-company"
-                value={companyId}
-                onChange={(e) => {
-                  setCompanyId(e.target.value);
-                  setDirty(true);
-                }}
-                placeholder="company_id"
-                className="font-mono text-xs"
-              />
-            </div>
+            <EntitySelect
+              id="inv-company"
+              label="شرکت"
+              value={companyId}
+              onChange={(v) => {
+                setCompanyId(v);
+                setDirty(true);
+              }}
+              options={companyOpts}
+            />
             <div className="space-y-2">
               <Label htmlFor="inv-code">کد</Label>
               <Input

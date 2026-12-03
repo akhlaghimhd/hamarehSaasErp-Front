@@ -18,10 +18,22 @@ function asArray<T>(data: T[] | { data?: T[] } | null | undefined): T[] {
   return [];
 }
 
+export type ProductVariantDto = {
+  product_variant_id: string;
+  product_template_id?: string;
+  sku?: string;
+  is_active?: boolean;
+};
+
 export const productCatalogService = {
   async listTemplates(): Promise<ProductTemplateDto[]> {
     const envelope = await apiGet(productCatalogPaths.templates);
     return asArray(unwrapData<ProductTemplateDto[] | { data?: ProductTemplateDto[] }>(envelope));
+  },
+
+  async listVariants(): Promise<ProductVariantDto[]> {
+    const envelope = await apiGet(productCatalogPaths.variants);
+    return asArray(unwrapData(envelope));
   },
 
   async createTemplate(payload: CreateProductTemplatePayload): Promise<ProductTemplateDto> {
