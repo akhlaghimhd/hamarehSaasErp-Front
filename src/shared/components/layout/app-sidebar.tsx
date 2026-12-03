@@ -20,6 +20,9 @@ import {
   Calculator,
   Boxes,
   Megaphone,
+  Factory,
+  Tags,
+  Handshake,
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useSidebar } from "@/shared/components/layout/sidebar-context";
@@ -33,7 +36,10 @@ const navItems = [
   { href: "/dashboard/product-catalog", label: "کاتالوگ محصول", icon: Boxes },
   { href: "/dashboard/inventory", label: "انبار و کالا", icon: Warehouse },
   { href: "/dashboard/sales", label: "خرید و فروش", icon: ShoppingCart },
+  { href: "/dashboard/pricing", label: "قیمت‌گذاری", icon: Tags },
+  { href: "/dashboard/manufacturing", label: "تولید", icon: Factory },
   { href: "/dashboard/marketing", label: "بازاریابی", icon: Megaphone },
+  { href: "/dashboard/channel", label: "نمایندگی", icon: Handshake },
   { href: "/dashboard/ui-guide", label: "راهنمای UI", icon: BookOpen },
   { href: "/dashboard/showcase", label: "نمایشگاه UI", icon: Component },
   { href: "/themes", label: "پالت رنگ", icon: Palette },
