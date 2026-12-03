@@ -15,13 +15,13 @@ import {
   SheetTitle,
 } from "@/shared/components/ui/sheet";
 import { PageHeader } from "@/shared/components/layout/page-header";
-import { useToast } from "@/shared/hooks/use-toast";
 
 export function ProductTemplatesListPage() {
-  const { toast } = useToast();
   const [rows, setRows] = useState<ProductTemplateDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [formOk, setFormOk] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [code, setCode] = useState("");
@@ -49,6 +49,8 @@ export function ProductTemplatesListPage() {
     setCode("");
     setName("");
     setDirty(false);
+    setFormError(null);
+    setFormOk(null);
   };
 
   const closeDrawer = () => {
@@ -61,18 +63,19 @@ export function ProductTemplatesListPage() {
 
   const onSubmit = async () => {
     if (!code.trim() || !name.trim()) {
-      toast({ title: "کد و نام الزامی است", variant: "destructive" });
+      setFormError("کد و نام الزامی است.");
       return;
     }
     setSaving(true);
+    setFormError(null);
     try {
       await productCatalogService.createTemplate({ code, name });
-      toast({ title: "قالب محصول ایجاد شد" });
+      setFormOk("قالب محصول ایجاد شد.");
       setOpen(false);
       resetForm();
       await load();
     } catch {
-      toast({ title: "ایجاد قالب ناموفق بود", variant: "destructive" });
+      setFormError("ایجاد قالب ناموفق بود.");
     } finally {
       setSaving(false);
     }
@@ -96,6 +99,12 @@ export function ProductTemplatesListPage() {
           </Button>
         }
       />
+
+      {formOk ? (
+        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-sm">
+          {formOk}
+        </div>
+      ) : null}
 
       {loading && (
         <div className="rounded-lg border border-border/70 p-6 text-sm text-muted-foreground">
@@ -152,6 +161,9 @@ export function ProductTemplatesListPage() {
             <SheetTitle>قالب محصول جدید</SheetTitle>
           </SheetHeader>
           <div className="mt-6 space-y-4">
+            {formError ? (
+              <p className="text-sm text-destructive">{formError}</p>
+            ) : null}
             <div className="space-y-2">
               <Label htmlFor="pc-code">کد</Label>
               <Input
