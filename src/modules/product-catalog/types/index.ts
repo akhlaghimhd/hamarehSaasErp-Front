@@ -20,13 +20,23 @@ export type ProductTemplateDto = {
   default_fulfillment_profile?: number | null;
   created_at?: string;
   updated_at?: string;
+  variants?: ProductVariantDto[];
 };
 
 export type ProductVariantDto = {
   product_variant_id: string;
   product_template_id?: string;
-  sku?: string;
+  sku: string;
+  barcode?: string | null;
+  name_override?: string | null;
   is_active?: boolean;
+  is_stockable?: boolean | null;
+  valuation_method?: number | null;
+  requires_batch?: boolean;
+  requires_serial?: boolean;
+  weight_net?: number | string | null;
+  weight_gross?: number | string | null;
+  weight_uom_code?: string | null;
   created_at?: string;
 };
 
@@ -53,10 +63,24 @@ export type CreateProductTemplatePayload = {
 };
 
 export type UpdateProductTemplatePayload = Partial<
-  Omit<CreateProductTemplatePayload, "code" | "create_default_variant" | "default_sku">
-> & { code?: string; description?: string | null };
+  Omit<CreateProductTemplatePayload, "create_default_variant" | "default_sku">
+> & { description?: string | null };
 
-/** lifecycle_status: 1 Draft, 2 Active, 3 Phase-out, 4 Obsolete */
+export type CreateProductVariantPayload = {
+  sku: string;
+  barcode?: string;
+  name_override?: string;
+  is_active?: boolean;
+  is_stockable?: boolean | null;
+  requires_batch?: boolean;
+  requires_serial?: boolean;
+  weight_net?: number | null;
+  weight_gross?: number | null;
+  weight_uom_code?: string;
+};
+
+export type UpdateProductVariantPayload = Partial<CreateProductVariantPayload>;
+
 export function lifecycleLabel(status?: number): {
   label: string;
   tone: "neutral" | "success" | "warning" | "danger" | "info";

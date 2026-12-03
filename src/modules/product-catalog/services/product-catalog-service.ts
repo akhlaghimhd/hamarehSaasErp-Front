@@ -3,9 +3,11 @@ import type { ApiSuccessResponse } from "@/api/types";
 import { productCatalogPaths } from "./paths";
 import type {
   CreateProductTemplatePayload,
+  CreateProductVariantPayload,
   ProductTemplateDto,
   ProductVariantDto,
   UpdateProductTemplatePayload,
+  UpdateProductVariantPayload,
 } from "../types";
 
 function unwrapData<T>(envelope: unknown): T {
@@ -57,6 +59,11 @@ export const productCatalogService = {
     return asArray(unwrapData(envelope));
   },
 
+  async getTemplate(id: string): Promise<ProductTemplateDto> {
+    const envelope = await apiGet(productCatalogPaths.template(id));
+    return unwrapData<ProductTemplateDto>(envelope);
+  },
+
   async listVariants(productTemplateId?: string): Promise<ProductVariantDto[]> {
     const envelope = await apiGet(productCatalogPaths.variants, {
       params: productTemplateId ? { product_template_id: productTemplateId } : undefined,
@@ -87,5 +94,49 @@ export const productCatalogService = {
 
   async deleteTemplate(id: string): Promise<void> {
     await apiDelete(productCatalogPaths.template(id));
+  },
+
+  async createVariant(
+    templateId: string,
+    payload: CreateProductVariantPayload
+  ): Promise<ProductVariantDto> {
+    const envelope = await apiPost(productCatalogPaths.templateVariants(templateId), {
+      sku: payload.sku.trim(),
+      barcode: payload.barcode?.trim() || undefined,
+      name_override: payload.name_override?.trim() || undefined,
+      is_active: payload.is_active ?? true,
+      is_stockable: payload.is_stockable,
+      requires_batch: payload.requires_batch ?? false,
+      requires_serial: payload.requires_serial ?? false,
+      weight_net: payload.weight_net ?? undefined,
+      weight_gross: payload.weight_gross ?? undefined,
+      weight_uom_code: payload.weight_uom_code?.trim() || undefined,
+    });
+    return unwrapData<ProductVariantDto>(envelope);
+  },
+
+  async updateVariant(
+    variantId: string,
+    payload: UpdateProductVariantPayload
+  ): Promise<ProductVariantDto> {
+    const body: Record<string, unknown> = {};
+    if (payload.sku != null) body.sku = payload.sku.trim();
+    if (payload.barcode !== undefined) body.barcode = payload.barcode?.trim() || null;
+    if (payload.name_override !== undefined)
+      body.name_override = payload.name_override?.trim() || null;
+    if (payload.is_active != null) body.is_active = payload.is_active;
+    if (payload.is_stockable !== undefined) body.is_stockable = payload.is_stockable;
+    if (payload.requires_batch != null) body.requires_batch = payload.requires_batch;
+    if (payload.requires_serial != null) body.requires_serial = payload.requires_serial;
+    if (payload.weight_net !== undefined) body.weight_net = payload.weight_net;
+    if (payload.weight_gross !== undefined) body.weight_gross = payload.weight_gross;
+    if (payload.weight_uom_code !== undefined)
+      body.weight_uom_code = payload.weight_uom_code?.trim() || null;
+    const envelope = await apiPut(productCatalogPaths.variant(variantId), body);
+    return unwrapData<ProductVariantDto>(envelope);
+  },
+
+  async deleteVariant(variantId: string): Promise<void> {
+    await apiDelete(productCatalogPaths.variant(variantId));
   },
 };
