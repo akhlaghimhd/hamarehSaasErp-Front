@@ -34,15 +34,13 @@ import {
   SheetTitle,
 } from "@/shared/components/ui/sheet";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/shared/components/ui/alert-dialog";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/components/ui/dialog";
 import { toFaDigits } from "@/shared/lib/utils";
 
 const PERM_VIEW = "product-catalog.template.view";
@@ -496,35 +494,34 @@ export function ProductTemplatesListPage() {
         </SheetContent>
       </Sheet>
 
-      <AlertDialog
+      <Dialog
         open={!!deleteTarget}
         onOpenChange={(v) => {
           if (!v) setDeleteTarget(null);
         }}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>حذف قالب محصول</AlertDialogTitle>
-            <AlertDialogDescription>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>حذف قالب محصول</DialogTitle>
+            <DialogDescription>
               قالب «{deleteTarget?.name}» ({deleteTarget?.code}) حذف نرم می‌شود. این عمل را تأیید
               می‌کنید؟
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>انصراف</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={deleting} onClick={() => setDeleteTarget(null)}>
+              انصراف
+            </Button>
+            <Button
+              variant="destructive"
               disabled={deleting}
-              onClick={(e) => {
-                e.preventDefault();
-                void confirmDelete();
-              }}
+              onClick={() => void confirmDelete()}
             >
               {deleting ? "در حال حذف…" : "حذف"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
