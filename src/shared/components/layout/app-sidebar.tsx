@@ -18,6 +18,7 @@ import {
   X,
   Shield,
   Calculator,
+  Boxes,
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useSidebar } from "@/shared/components/layout/sidebar-context";
@@ -28,6 +29,7 @@ const navItems = [
   { href: "/dashboard/identity", label: "هویت و دسترسی", icon: Shield },
   { href: "/dashboard/organization", label: "سازمان", icon: Building2 },
   { href: "/dashboard/finance", label: "حسابداری", icon: Calculator },
+  { href: "/dashboard/product-catalog", label: "کاتالوگ محصول", icon: Boxes },
   { href: "/dashboard/ui-guide", label: "راهنمای UI", icon: BookOpen },
   { href: "/dashboard/showcase", label: "نمایشگاه UI", icon: Component },
   { href: "/themes", label: "پالت رنگ", icon: Palette },
@@ -83,7 +85,6 @@ export function AppSidebar() {
 
   return (
     <>
-      {/* Desktop */}
       <aside
         className={cn(
           "sidebar-surface relative hidden shrink-0 border-l border-border/70 text-sidebar-foreground transition-[width] duration-200 md:flex md:flex-col",
@@ -136,7 +137,6 @@ export function AppSidebar() {
         )}
       </aside>
 
-      {/* Mobile drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
           <button

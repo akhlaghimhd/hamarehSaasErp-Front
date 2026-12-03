@@ -1,0 +1,38 @@
+import { apiGet, apiPost } from "@/api";
+import type { ApiSuccessResponse } from "@/api/types";
+import { productCatalogPaths } from "./paths";
+import type { CreateProductTemplatePayload, ProductTemplateDto } from "../types";
+
+function unwrapData<T>(envelope: unknown): T {
+  if (envelope && typeof envelope === "object" && "data" in envelope) {
+    return (envelope as ApiSuccessResponse<T>).data;
+  }
+  return envelope as T;
+}
+
+function asArray<T>(data: T[] | { data?: T[] } | null | undefined): T[] {
+  if (Array.isArray(data)) return data;
+  if (data && typeof data === "object" && Array.isArray((data as { data?: T[] }).data)) {
+    return (data as { data: T[] }).data;
+  }
+  return [];
+}
+
+export const productCatalogService = {
+  async listTemplates(): Promise<ProductTemplateDto[]> {
+    const envelope = await apiGet(productCatalogPaths.templates);
+    return asArray(unwrapData<ProductTemplateDto[] | { data?: ProductTemplateDto[] }>(envelope));
+  },
+
+  async createTemplate(payload: CreateProductTemplatePayload): Promise<ProductTemplateDto> {
+    const envelope = await apiPost(productCatalogPaths.templates, {
+      code: payload.code.trim(),
+      name: payload.name.trim(),
+      is_stockable: payload.is_stockable ?? true,
+      is_purchasable: payload.is_purchasable ?? true,
+      is_saleable: payload.is_saleable ?? true,
+      base_uom_code: payload.base_uom_code?.trim() || "EA",
+    });
+    return unwrapData<ProductTemplateDto>(envelope);
+  },
+};
