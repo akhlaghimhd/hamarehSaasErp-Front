@@ -19,6 +19,7 @@ import {
   Shield,
   Calculator,
   Boxes,
+  Megaphone,
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useSidebar } from "@/shared/components/layout/sidebar-context";
@@ -30,11 +31,12 @@ const navItems = [
   { href: "/dashboard/organization", label: "سازمان", icon: Building2 },
   { href: "/dashboard/finance", label: "حسابداری", icon: Calculator },
   { href: "/dashboard/product-catalog", label: "کاتالوگ محصول", icon: Boxes },
+  { href: "/dashboard/inventory", label: "انبار و کالا", icon: Warehouse },
+  { href: "/dashboard/sales", label: "خرید و فروش", icon: ShoppingCart },
+  { href: "/dashboard/marketing", label: "بازاریابی", icon: Megaphone },
   { href: "/dashboard/ui-guide", label: "راهنمای UI", icon: BookOpen },
   { href: "/dashboard/showcase", label: "نمایشگاه UI", icon: Component },
   { href: "/themes", label: "پالت رنگ", icon: Palette },
-  { href: "/dashboard/inventory", label: "انبار و کالا", icon: Warehouse },
-  { href: "/dashboard/sales", label: "خرید و فروش", icon: ShoppingCart },
   { href: "/dashboard/items", label: "کالاها", icon: Package },
   { href: "/dashboard/users", label: "کاربران", icon: Users },
   { href: "/dashboard/settings", label: "تنظیمات", icon: Settings },
