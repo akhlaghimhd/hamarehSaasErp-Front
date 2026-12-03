@@ -30,8 +30,9 @@ export const productCatalogService = {
       name: payload.name.trim(),
       is_stockable: payload.is_stockable ?? true,
       is_purchasable: payload.is_purchasable ?? true,
-      is_saleable: payload.is_saleable ?? true,
+      is_sellable: payload.is_sellable ?? true,
       base_uom_code: payload.base_uom_code?.trim() || "EA",
+      create_default_variant: payload.create_default_variant ?? true,
     });
     return unwrapData<ProductTemplateDto>(envelope);
   },
