@@ -1,8 +1,13 @@
+/** Backend ModuleServiceProvider maps ProductCatalog → /api/v1/product-catalog
+ *  Paths are relative to NEXT_PUBLIC_API_BASE_URL (already ends with /api/v1).
+ */
+export const PRODUCT_CATALOG_BASE = "/product-catalog";
+
 export const productCatalogPaths = {
-  templates: "/api/v1/product-catalog/templates",
-  template: (id: string) => `/api/v1/product-catalog/templates/${id}`,
-  variants: "/api/v1/product-catalog/variants",
+  templates: `${PRODUCT_CATALOG_BASE}/templates`,
+  template: (id: string) => `${PRODUCT_CATALOG_BASE}/templates/${id}`,
+  variants: `${PRODUCT_CATALOG_BASE}/variants`,
   templateVariants: (templateId: string) =>
-    `/api/v1/product-catalog/templates/${templateId}/variants`,
-  categories: "/api/v1/product-catalog/categories",
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/variants`,
+  categories: `${PRODUCT_CATALOG_BASE}/categories`,
 } as const;
