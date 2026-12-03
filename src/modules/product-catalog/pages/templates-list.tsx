@@ -1,10 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import {
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Boxes,
+} from "lucide-react";
 import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
 import {
+  FULFILLMENT_OPTIONS,
+  LIFECYCLE_OPTIONS,
   lifecycleLabel,
   type ProductTemplateDto,
   type ProductVariantDto,
@@ -18,6 +27,14 @@ import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import { Separator } from "@/shared/components/ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/components/ui/select";
 import {
   Table,
   TableBody,
@@ -29,6 +46,7 @@ import {
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
@@ -41,12 +59,80 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
-import { toFaDigits } from "@/shared/lib/utils";
+import { cn, toFaDigits } from "@/shared/lib/utils";
 
 const PERM_VIEW = "product-catalog.template.view";
 const PERM_CREATE = "product-catalog.template.create";
 const PERM_UPDATE = "product-catalog.template.update";
 const PERM_DELETE = "product-catalog.template.delete";
+
+type LifeFilter = "all" | "1" | "2" | "3" | "4";
+type KindFilter = "all" | "stockable" | "sellable" | "service";
+
+type FormState = {
+  code: string;
+  name: string;
+  description: string;
+  defaultSku: string;
+  baseUom: string;
+  taxCategory: string;
+  lifecycleStatus: number;
+  fulfillment: number;
+  isStockable: boolean;
+  isSellable: boolean;
+  isPurchasable: boolean;
+  isManufacturable: boolean;
+  isService: boolean;
+  isDigital: boolean;
+  isLicense: boolean;
+  isSubscription: boolean;
+  isBundle: boolean;
+  createDefaultVariant: boolean;
+};
+
+const emptyForm = (): FormState => ({
+  code: "",
+  name: "",
+  description: "",
+  defaultSku: "",
+  baseUom: "EA",
+  taxCategory: "",
+  lifecycleStatus: 2,
+  fulfillment: 1,
+  isStockable: true,
+  isSellable: true,
+  isPurchasable: true,
+  isManufacturable: false,
+  isService: false,
+  isDigital: false,
+  isLicense: false,
+  isSubscription: false,
+  isBundle: false,
+  createDefaultVariant: true,
+});
+
+function formFromRow(row: ProductTemplateDto): FormState {
+  return {
+    code: row.code,
+    name: row.name,
+    description: row.description ?? "",
+    defaultSku: "",
+    baseUom: row.base_uom_code || "EA",
+    taxCategory: row.tax_category_code || "",
+    lifecycleStatus: row.lifecycle_status ?? 2,
+    fulfillment: row.default_fulfillment_profile ?? 1,
+    isStockable: row.is_stockable !== false,
+    isSellable: row.is_sellable !== false && row.is_saleable !== false,
+    isPurchasable: row.is_purchasable !== false,
+    isManufacturable: !!row.is_manufacturable,
+    isService: !!row.is_service,
+    isDigital: !!row.is_digital,
+    isLicense: !!row.is_license,
+    isSubscription: !!row.is_subscription,
+    isBundle: !!row.is_bundle,
+    createDefaultVariant: true,
+  };
+}
 
 export function ProductTemplatesListPage() {
   const canView = usePermission(PERM_VIEW);
@@ -59,22 +145,23 @@ export function ProductTemplatesListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [lifeFilter, setLifeFilter] = useState<LifeFilter>("all");
+  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ProductTemplateDto | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [isStockable, setIsStockable] = useState(true);
-  const [isSellable, setIsSellable] = useState(true);
-  const [isPurchasable, setIsPurchasable] = useState(true);
+  const [form, setForm] = useState<FormState>(emptyForm);
 
   const [deleteTarget, setDeleteTarget] = useState<ProductTemplateDto | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const patchForm = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setDirty(true);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -87,11 +174,7 @@ export function ProductTemplatesListPage() {
       setRows(t);
       setVariants(v);
     } catch (e) {
-      const msg =
-        e instanceof Error && e.message
-          ? e.message
-          : "بارگذاری کاتالوگ محصول ناموفق بود.";
-      setError(msg);
+      setError(e instanceof Error && e.message ? e.message : "بارگذاری کاتالوگ محصول ناموفق بود.");
     } finally {
       setLoading(false);
     }
@@ -103,13 +186,18 @@ export function ProductTemplatesListPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        r.code?.toLowerCase().includes(q) ||
-        r.name?.toLowerCase().includes(q)
-    );
-  }, [rows, query]);
+    return rows.filter((r) => {
+      if (q && !r.code?.toLowerCase().includes(q) && !r.name?.toLowerCase().includes(q)) {
+        return false;
+      }
+      if (lifeFilter !== "all" && String(r.lifecycle_status ?? 1) !== lifeFilter) return false;
+      if (kindFilter === "stockable" && r.is_stockable === false) return false;
+      if (kindFilter === "sellable" && r.is_sellable === false && r.is_saleable === false)
+        return false;
+      if (kindFilter === "service" && !r.is_service) return false;
+      return true;
+    });
+  }, [rows, query, lifeFilter, kindFilter]);
 
   const variantsByTemplate = useMemo(() => {
     const m = new Map<string, ProductVariantDto[]>();
@@ -122,12 +210,7 @@ export function ProductTemplatesListPage() {
   }, [variants]);
 
   const resetForm = () => {
-    setCode("");
-    setName("");
-    setDescription("");
-    setIsStockable(true);
-    setIsSellable(true);
-    setIsPurchasable(true);
+    setForm(emptyForm());
     setEditing(null);
     setDirty(false);
     setFormError(null);
@@ -140,12 +223,7 @@ export function ProductTemplatesListPage() {
 
   const openEdit = (row: ProductTemplateDto) => {
     setEditing(row);
-    setCode(row.code);
-    setName(row.name);
-    setDescription(row.description ?? "");
-    setIsStockable(row.is_stockable !== false);
-    setIsSellable(row.is_sellable !== false && row.is_saleable !== false);
-    setIsPurchasable(row.is_purchasable !== false);
+    setForm(formFromRow(row));
     setDirty(false);
     setFormError(null);
     setOpen(true);
@@ -153,43 +231,50 @@ export function ProductTemplatesListPage() {
 
   const closeDrawer = () => {
     if (dirty) {
-      const ok = window.confirm("تغییرات ذخیره‌نشده دارید. خارج شوید؟");
-      if (!ok) return;
+      if (!window.confirm("تغییرات ذخیره‌نشده دارید. خارج شوید؟")) return;
     }
     setOpen(false);
     resetForm();
   };
 
   const onSubmit = async () => {
-    if (!name.trim()) {
+    if (!form.name.trim()) {
       setFormError("نام الزامی است.");
       return;
     }
-    if (!editing && !code.trim()) {
+    if (!editing && !form.code.trim()) {
       setFormError("کد الزامی است.");
       return;
     }
     setSaving(true);
     setFormError(null);
     try {
+      const common = {
+        name: form.name.trim(),
+        description: form.description.trim() || undefined,
+        is_stockable: form.isStockable,
+        is_sellable: form.isSellable,
+        is_purchasable: form.isPurchasable,
+        is_manufacturable: form.isManufacturable,
+        is_service: form.isService,
+        is_digital: form.isDigital,
+        is_license: form.isLicense,
+        is_subscription: form.isSubscription,
+        is_bundle: form.isBundle,
+        lifecycle_status: form.lifecycleStatus,
+        base_uom_code: form.baseUom.trim() || "EA",
+        tax_category_code: form.taxCategory.trim() || undefined,
+        default_fulfillment_profile: form.fulfillment,
+      };
       if (editing) {
-        await productCatalogService.updateTemplate(editing.product_template_id, {
-          name: name.trim(),
-          description: description.trim() || null,
-          is_stockable: isStockable,
-          is_sellable: isSellable,
-          is_purchasable: isPurchasable,
-        });
+        await productCatalogService.updateTemplate(editing.product_template_id, common);
         toast.success("قالب محصول به‌روزرسانی شد.");
       } else {
         await productCatalogService.createTemplate({
-          code: code.trim(),
-          name: name.trim(),
-          description: description.trim() || undefined,
-          is_stockable: isStockable,
-          is_sellable: isSellable,
-          is_purchasable: isPurchasable,
-          create_default_variant: true,
+          code: form.code.trim(),
+          ...common,
+          create_default_variant: form.createDefaultVariant,
+          default_sku: form.defaultSku.trim() || undefined,
         });
         toast.success("قالب محصول ایجاد شد.");
       }
@@ -232,33 +317,60 @@ export function ProductTemplatesListPage() {
   }
 
   return (
-    <div className="space-y-4 p-4 md:p-6">
+    <div className="space-y-4 p-3 md:p-4">
       <PageHeader
         title="کاتالوگ محصول"
-        description="قالب‌ها و واحدهای قابل فروش (Variant)"
+        description="قالب‌ها و واحدهای قابل فروش را تعریف کنید؛ نوع فیزیکی، خدمت، دیجیتال و ترکیبی پشتیبانی می‌شود."
         actions={
           canCreate ? (
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="ms-1 h-4 w-4" />
-              قالب جدید
+            <Button size="sm" className="gap-1.5" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              افزودن محصول
             </Button>
           ) : null
         }
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative max-w-sm flex-1">
+      {/* نوار ابزار — هم‌سبک صفحه کاربران */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+        <div className="relative min-w-[200px] max-w-md flex-1">
           <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            className="ps-9"
-            placeholder="جستجو در کد یا نام…"
+            className="h-9 ps-9"
+            placeholder="کد یا نام…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "بازنشانی"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={lifeFilter} onValueChange={(v) => setLifeFilter(v as LifeFilter)}>
+            <SelectTrigger className="h-9 w-[140px]">
+              <SelectValue placeholder="وضعیت" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همه وضعیت‌ها</SelectItem>
+              {LIFECYCLE_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={String(o.value)}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={kindFilter} onValueChange={(v) => setKindFilter(v as KindFilter)}>
+            <SelectTrigger className="h-9 w-[140px]">
+              <SelectValue placeholder="نوع" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">همه انواع</SelectItem>
+              <SelectItem value="stockable">انباردار</SelectItem>
+              <SelectItem value="sellable">قابل فروش</SelectItem>
+              <SelectItem value="service">خدمت</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="outline" size="sm" className="h-9" onClick={() => void load()} disabled={loading}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "بازنشانی"}
+          </Button>
+        </div>
       </div>
 
       {error ? (
@@ -271,129 +383,119 @@ export function ProductTemplatesListPage() {
       ) : null}
 
       {loading ? (
-        <div className="space-y-2 rounded-lg border border-border/70 p-3">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-3/4" />
+        <div className="space-y-2 rounded-xl border border-border/70 bg-card p-3">
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-2/3" />
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
-          title={query ? "نتیجه‌ای پیدا نشد" : "قالبی ثبت نشده است"}
+          icon={Boxes}
+          title={query || lifeFilter !== "all" || kindFilter !== "all" ? "نتیجه‌ای پیدا نشد" : "محصولی ثبت نشده است"}
           description={
-            query
-              ? "عبارت جستجو را تغییر دهید."
-              : "اولین قالب محصول را بسازید تا variant پیش‌فرض هم ایجاد شود."
+            query || lifeFilter !== "all" || kindFilter !== "all"
+              ? "فیلتر یا عبارت جستجو را تغییر دهید."
+              : "اولین قالب را با مشخصات نوع، واحد و variant پیش‌فرض بسازید."
           }
-          actionLabel={canCreate && !query ? "قالب جدید" : undefined}
+          actionLabel={canCreate && !query ? "افزودن محصول" : undefined}
           onAction={canCreate && !query ? openCreate : undefined}
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="text-right">کد</TableHead>
-                <TableHead className="text-right">نام</TableHead>
-                <TableHead className="text-right">وضعیت</TableHead>
-                <TableHead className="text-right">انبار</TableHead>
-                <TableHead className="text-right">فروش</TableHead>
-                <TableHead className="text-right">Variant</TableHead>
-                {(canUpdate || canDelete) && (
-                  <TableHead className="w-[100px] text-right">عملیات</TableHead>
-                )}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((r) => {
-                const life = lifecycleLabel(r.lifecycle_status);
-                const vs = variantsByTemplate.get(r.product_template_id) ?? [];
-                return (
-                  <TableRow key={r.product_template_id}>
-                    <TableCell className="font-mono text-xs">{r.code}</TableCell>
-                    <TableCell className="font-medium">{r.name}</TableCell>
-                    <TableCell>
-                      <StatusChip label={life.label} tone={life.tone} />
-                    </TableCell>
-                    <TableCell>{r.is_stockable ? "بله" : "خیر"}</TableCell>
-                    <TableCell>
-                      {r.is_sellable !== false && r.is_saleable !== false ? "بله" : "خیر"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {toFaDigits(String(vs.length))}
-                      {vs[0]?.sku ? (
-                        <span className="ms-1 font-mono text-xs text-foreground">
-                          ({vs[0].sku}
-                          {vs.length > 1 ? "، …" : ""})
-                        </span>
-                      ) : null}
-                    </TableCell>
-                    {(canUpdate || canDelete) && (
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          {canUpdate ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8"
-                              title="ویرایش"
-                              onClick={() => openEdit(r)}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                          ) : null}
-                          {canDelete ? (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8 text-destructive"
-                              title="حذف"
-                              onClick={() => setDeleteTarget(r)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                    )}
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      {!loading && variants.length > 0 ? (
-        <section className="space-y-2">
-          <h2 className="text-sm font-medium">همهٔ Variantها</h2>
-          <div className="overflow-x-auto rounded-lg border border-border/70">
+        <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
+          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="text-right">SKU</TableHead>
-                  <TableHead className="text-right">variant_id</TableHead>
-                  <TableHead className="text-right">فعال</TableHead>
+                  <TableHead className="text-right">کد</TableHead>
+                  <TableHead className="text-right">نام</TableHead>
+                  <TableHead className="text-right">وضعیت</TableHead>
+                  <TableHead className="text-right">واحد</TableHead>
+                  <TableHead className="text-right">نوع</TableHead>
+                  <TableHead className="text-right">SKU / Variant</TableHead>
+                  {(canUpdate || canDelete) && (
+                    <TableHead className="w-[96px] text-right">عملیات</TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {variants.map((v) => (
-                  <TableRow key={v.product_variant_id}>
-                    <TableCell>{v.sku ?? "—"}</TableCell>
-                    <TableCell className="font-mono text-xs">{v.product_variant_id}</TableCell>
-                    <TableCell>
-                      <StatusChip
-                        label={v.is_active === false ? "غیرفعال" : "فعال"}
-                        tone={v.is_active === false ? "neutral" : "success"}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {filtered.map((r) => {
+                  const life = lifecycleLabel(r.lifecycle_status);
+                  const vs = variantsByTemplate.get(r.product_template_id) ?? [];
+                  const kinds: string[] = [];
+                  if (r.is_stockable !== false) kinds.push("انبار");
+                  if (r.is_sellable !== false && r.is_saleable !== false) kinds.push("فروش");
+                  if (r.is_service) kinds.push("خدمت");
+                  if (r.is_digital || r.is_license) kinds.push("دیجیتال");
+                  if (r.is_subscription) kinds.push("اشتراک");
+                  if (r.is_bundle) kinds.push("بسته");
+                  if (r.is_manufacturable) kinds.push("تولید");
+                  return (
+                    <TableRow key={r.product_template_id}>
+                      <TableCell className="font-mono text-xs">{r.code}</TableCell>
+                      <TableCell className="max-w-[220px] truncate font-medium">{r.name}</TableCell>
+                      <TableCell>
+                        <StatusChip label={life.label} tone={life.tone} />
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {r.base_uom_code || "EA"}
+                      </TableCell>
+                      <TableCell className="max-w-[160px] text-xs text-muted-foreground">
+                        {kinds.length ? kinds.join(" · ") : "—"}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {toFaDigits(String(vs.length))}
+                        {vs[0]?.sku ? (
+                          <span className="ms-1 font-mono text-xs text-foreground">
+                            ({vs[0].sku}
+                            {vs.length > 1 ? "، …" : ""})
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      {(canUpdate || canDelete) && (
+                        <TableCell>
+                          <div className="flex items-center justify-end gap-0.5">
+                            {canUpdate ? (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8"
+                                title="ویرایش"
+                                onClick={() => openEdit(r)}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            ) : null}
+                            {canDelete ? (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-destructive"
+                                title="حذف"
+                                onClick={() => setDeleteTarget(r)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
-        </section>
-      ) : null}
+          <div className="flex items-center justify-between border-t border-border/60 px-3 py-2 text-xs text-muted-foreground">
+            <span>
+              نمایش {toFaDigits("1")}–{toFaDigits(String(filtered.length))} از{" "}
+              {toFaDigits(String(filtered.length))}
+            </span>
+          </div>
+        </div>
+      )}
 
+      {/* Drawer ایجاد/ویرایش — الگوی اعضا: از سمت راست، سکشن‌بندی، فوتر اکشن */}
       <Sheet
         open={open}
         onOpenChange={(v) => {
@@ -401,122 +503,213 @@ export function ProductTemplatesListPage() {
           else closeDrawer();
         }}
       >
-        <SheetContent side="left" className="w-full sm:max-w-md">
-          <SheetHeader>
-            <SheetTitle>{editing ? "ویرایش قالب محصول" : "قالب محصول جدید"}</SheetTitle>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+          <SheetHeader className="space-y-1 border-b border-border/60 px-5 py-4 text-right">
+            <SheetTitle>{editing ? "ویرایش محصول" : "افزودن محصول"}</SheetTitle>
+            <SheetDescription>
+              مشخصات قالب، نوع کالا/خدمت و variant پیش‌فرض را وارد کنید.
+            </SheetDescription>
           </SheetHeader>
-          <div className="mt-6 space-y-4">
+
+          <div className="flex-1 space-y-6 overflow-y-auto px-5 py-4">
             {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
-            <div className="space-y-2">
-              <Label htmlFor="pc-code">کد</Label>
-              <Input
-                id="pc-code"
-                value={code}
-                disabled={!!editing}
-                onChange={(e) => {
-                  setCode(e.target.value);
-                  setDirty(true);
-                }}
-                placeholder="مثلاً PROD-001"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="pc-name">نام</Label>
-              <Input
-                id="pc-name"
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  setDirty(true);
-                }}
-                placeholder="نام نمایشی"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="pc-desc">توضیح</Label>
-              <Input
-                id="pc-desc"
-                value={description}
-                onChange={(e) => {
-                  setDescription(e.target.value);
-                  setDirty(true);
-                }}
-              />
-            </div>
-            <div className="space-y-3 rounded-lg border border-border/60 p-3">
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={isStockable}
-                  onCheckedChange={(c) => {
-                    setIsStockable(c === true);
-                    setDirty(true);
-                  }}
+
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">هویت</h3>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pc-code">
+                    کد <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="pc-code"
+                    className="h-9 font-mono text-xs"
+                    value={form.code}
+                    disabled={!!editing}
+                    onChange={(e) => patchForm("code", e.target.value)}
+                    placeholder="PROD-001"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pc-sku">SKU پیش‌فرض</Label>
+                  <Input
+                    id="pc-sku"
+                    className="h-9 font-mono text-xs"
+                    value={form.defaultSku}
+                    disabled={!!editing}
+                    onChange={(e) => patchForm("defaultSku", e.target.value)}
+                    placeholder="اختیاری"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-name">
+                  نام <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="pc-name"
+                  className="h-9"
+                  value={form.name}
+                  onChange={(e) => patchForm("name", e.target.value)}
+                  placeholder="نام نمایشی محصول"
                 />
-                قابل انبارداری
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={isSellable}
-                  onCheckedChange={(c) => {
-                    setIsSellable(c === true);
-                    setDirty(true);
-                  }}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pc-desc">توضیح</Label>
+                <Input
+                  id="pc-desc"
+                  className="h-9"
+                  value={form.description}
+                  onChange={(e) => patchForm("description", e.target.value)}
+                  placeholder="شرح کوتاه"
                 />
-                قابل فروش
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={isPurchasable}
-                  onCheckedChange={(c) => {
-                    setIsPurchasable(c === true);
-                    setDirty(true);
-                  }}
-                />
-                قابل خرید
-              </label>
-            </div>
+              </div>
+            </section>
+
+            <Separator />
+
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">عملیاتی</h3>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>وضعیت چرخه عمر</Label>
+                  <Select
+                    value={String(form.lifecycleStatus)}
+                    onValueChange={(v) => patchForm("lifecycleStatus", Number(v))}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LIFECYCLE_OPTIONS.map((o) => (
+                        <SelectItem key={o.value} value={String(o.value)}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pc-uom">واحد پایه</Label>
+                  <Input
+                    id="pc-uom"
+                    className="h-9"
+                    value={form.baseUom}
+                    onChange={(e) => patchForm("baseUom", e.target.value)}
+                    placeholder="EA"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>پروفایل تحویل</Label>
+                  <Select
+                    value={String(form.fulfillment)}
+                    onValueChange={(v) => patchForm("fulfillment", Number(v))}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FULFILLMENT_OPTIONS.map((o) => (
+                        <SelectItem key={o.value} value={String(o.value)}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pc-tax">کد مالیاتی</Label>
+                  <Input
+                    id="pc-tax"
+                    className="h-9"
+                    value={form.taxCategory}
+                    onChange={(e) => patchForm("taxCategory", e.target.value)}
+                    placeholder="اختیاری"
+                  />
+                </div>
+              </div>
+            </section>
+
+            <Separator />
+
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">نوع و قابلیت‌ها</h3>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {(
+                  [
+                    ["isStockable", "قابل انبارداری"],
+                    ["isSellable", "قابل فروش"],
+                    ["isPurchasable", "قابل خرید"],
+                    ["isManufacturable", "قابل تولید"],
+                    ["isService", "خدمت"],
+                    ["isDigital", "دیجیتال"],
+                    ["isLicense", "لایسنس"],
+                    ["isSubscription", "اشتراک"],
+                    ["isBundle", "بسته ترکیبی"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label
+                    key={key}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm",
+                      form[key] && "border-primary/40 bg-primary/5"
+                    )}
+                  >
+                    <Checkbox
+                      checked={form[key]}
+                      onCheckedChange={(c) => patchForm(key, c === true)}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {!editing ? (
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Checkbox
+                    checked={form.createDefaultVariant}
+                    onCheckedChange={(c) => patchForm("createDefaultVariant", c === true)}
+                  />
+                  ساخت خودکار variant پیش‌فرض
+                </label>
+              ) : null}
+            </section>
           </div>
-          <SheetFooter className="mt-8 gap-2">
-            <Button variant="outline" onClick={closeDrawer} disabled={saving}>
-              انصراف
-            </Button>
-            <Button onClick={() => void onSubmit()} disabled={saving}>
+
+          <SheetFooter className="mt-auto flex-row gap-2 border-t border-border/60 px-5 py-3 sm:justify-start">
+            <Button onClick={() => void onSubmit()} disabled={saving} className="min-w-[100px]">
               {saving ? (
                 <>
                   <Loader2 className="ms-1 h-4 w-4 animate-spin" />
-                  در حال ذخیره…
+                  ذخیره…
                 </>
+              ) : editing ? (
+                "ذخیره تغییرات"
               ) : (
-                "ذخیره"
+                "ثبت محصول"
               )}
+            </Button>
+            <Button variant="outline" onClick={closeDrawer} disabled={saving}>
+              انصراف
             </Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>
 
-      <Dialog
-        open={!!deleteTarget}
-        onOpenChange={(v) => {
-          if (!v) setDeleteTarget(null);
-        }}
-      >
+      <Dialog open={!!deleteTarget} onOpenChange={(v) => !v && setDeleteTarget(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>حذف قالب محصول</DialogTitle>
             <DialogDescription>
-              قالب «{deleteTarget?.name}» ({deleteTarget?.code}) حذف نرم می‌شود. این عمل را تأیید
-              می‌کنید؟
+              قالب «{deleteTarget?.name}» ({deleteTarget?.code}) حذف نرم می‌شود. تأیید می‌کنید؟
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" disabled={deleting} onClick={() => setDeleteTarget(null)}>
               انصراف
             </Button>
-            <Button
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void confirmDelete()}
-            >
+            <Button variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>
               {deleting ? "در حال حذف…" : "حذف"}
             </Button>
           </DialogFooter>
