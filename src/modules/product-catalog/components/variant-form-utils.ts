@@ -1,5 +1,11 @@
 import type { ProductTemplateDto, ProductVariantDto } from "../types";
 
+export const VALUATION_OPTIONS = [
+  { value: "1", label: "FIFO" },
+  { value: "2", label: "میانگین موزون" },
+  { value: "3", label: "استاندارد" },
+] as const;
+
 export type VariantForm = {
   sku: string;
   barcode: string;
