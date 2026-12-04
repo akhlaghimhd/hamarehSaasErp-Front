@@ -1,1 +1,1 @@
-SEE_FILE_ARTIFACTS_variants-panel.tsx
+PLACEHOLDER_DO_NOT_USE
