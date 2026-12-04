@@ -29,6 +29,15 @@ export type PriceListDto = {
   valid_to?: string | null;
 };
 
+export type PriceListItemDto = {
+  price_list_item_id: string;
+  price_list_id: string;
+  product_variant_id: string;
+  uom_code: string;
+  min_qty: number | string;
+  unit_price: number | string;
+};
+
 export const pricingService = {
   async list(companyId?: string): Promise<PriceListDto[]> {
     const envelope = await apiGet(pricingPaths.priceLists, {
@@ -56,6 +65,19 @@ export const pricingService = {
       valid_to: payload.valid_to ?? undefined,
     });
     return unwrapData<PriceListDto>(envelope);
+  },
+
+  async listItems(
+    priceListId: string,
+    productVariantIds?: string[]
+  ): Promise<PriceListItemDto[]> {
+    const envelope = await apiGet(pricingPaths.priceListItems(priceListId), {
+      params:
+        productVariantIds && productVariantIds.length
+          ? { product_variant_ids: productVariantIds.join(",") }
+          : undefined,
+    });
+    return asArray(unwrapData(envelope));
   },
 
   async addItem(
