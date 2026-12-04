@@ -30,7 +30,7 @@ function attrLabel(v: ProductVariantDto): string {
   const parts = (v.attribute_values ?? [])
     .map((a) => a.value_name || a.value_code)
     .filter(Boolean);
-  return parts.length ? parts.join(" · ");
+  return parts.length ? parts.join(" · ") : "—";
 }
 
 export function ProductPricingPanel({ template }: { template: ProductTemplateDto }) {
@@ -357,7 +357,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                     >
                       <td className="px-3 py-2 font-mono text-xs">{v.sku}</td>
                       <td className="px-3 py-2">{v.name_override || template.name}</td>
-                      <td className="px-3 py-2 text-xs">{attrLabel(v) || "—"}</td>
+                      <td className="px-3 py-2 text-xs">{attrLabel(v)}</td>
                       <td className="px-3 py-2">
                         {inactive ? (
                           <StatusChip tone="neutral">غیرفعال</StatusChip>
