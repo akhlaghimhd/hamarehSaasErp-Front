@@ -47,7 +47,7 @@ export const commercialLookups = {
       return companiesCache.rows;
     }
     try {
-      const envelope = await apiGet("/organization/companies");
+      const envelope = await apiGet("/organization/companies", { params: { light: true } });
       const data = unwrapData<unknown>(envelope);
       // some APIs return { data: [], meta } or nested
       let rows = asArray(
