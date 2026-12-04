@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Pencil, Plus, Trash2, Banknote } from "lucide-react";
 import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
+import { AttributeMatrixPanel } from "./attribute-matrix-panel";
 import type { ProductTemplateDto, ProductVariantDto } from "../types";
 import { pricingService, type PriceListDto } from "@/modules/pricing/services/pricing-service";
 import { commercialLookups } from "@/shared/commercial/lookups";
@@ -258,8 +259,7 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
                   قالب <span className="font-medium text-foreground">{template.name}</span>{" "}
                   <span className="font-mono text-xs">({template.code})</span>
                   <br />
-                  هر SKU یک واحد قابل فروش/انبار/قیمت است. برای رنگ و سایز فعلاً SKU و نام متمایز
-                  بگذارید (ماتریس ویژگی در فاز بعد).
+                  ماتریس ویژگی (رنگ×سایز) یا ثبت دستی SKU؛ سپس قیمت روی هر واحد.
                 </>
               ) : null}
             </SheetDescription>
@@ -383,6 +383,18 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
                   </Button>
                 </div>
               </div>
+            ) : null}
+
+            <Separator />
+
+            {template ? (
+              <AttributeMatrixPanel
+                templateId={template.product_template_id}
+                onGenerated={() => {
+                  void load();
+                  onChanged?.();
+                }}
+              />
             ) : null}
 
             <Separator />
