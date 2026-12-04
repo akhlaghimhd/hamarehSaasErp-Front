@@ -1,3 +1,11 @@
+export type ProductCategoryDto = {
+  product_category_id: string;
+  code: string;
+  name: string;
+  parent_category_id?: string | null;
+  is_active?: boolean;
+};
+
 export type ProductTemplateDto = {
   product_template_id: string;
   code: string;

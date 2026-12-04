@@ -4,6 +4,7 @@ import { productCatalogPaths } from "./paths";
 import type {
   CreateProductTemplatePayload,
   CreateProductVariantPayload,
+  ProductCategoryDto,
   ProductTemplateDto,
   ProductVariantDto,
   UpdateProductTemplatePayload,
@@ -30,7 +31,9 @@ function buildTemplateBody(payload: CreateProductTemplatePayload | UpdateProduct
   if ("code" in payload && payload.code != null) body.code = String(payload.code).trim();
   if (payload.name != null) body.name = String(payload.name).trim();
   if ("description" in payload) body.description = payload.description?.toString().trim() || null;
-  if (payload.product_category_id) body.product_category_id = payload.product_category_id;
+  if ("product_category_id" in payload) {
+    body.product_category_id = payload.product_category_id || null;
+  }
   if (payload.is_stockable != null) body.is_stockable = payload.is_stockable;
   if (payload.is_purchasable != null) body.is_purchasable = payload.is_purchasable;
   if (payload.is_sellable != null) body.is_sellable = payload.is_sellable;
@@ -54,6 +57,19 @@ function buildTemplateBody(payload: CreateProductTemplatePayload | UpdateProduct
 }
 
 export const productCatalogService = {
+  async listCategories(): Promise<ProductCategoryDto[]> {
+    const envelope = await apiGet(productCatalogPaths.categories);
+    return asArray(unwrapData(envelope));
+  },
+
+  async createCategory(payload: { code: string; name: string }): Promise<ProductCategoryDto> {
+    const envelope = await apiPost(productCatalogPaths.categories, {
+      code: payload.code.trim(),
+      name: payload.name.trim(),
+    });
+    return unwrapData<ProductCategoryDto>(envelope);
+  },
+
   async listTemplates(): Promise<ProductTemplateDto[]> {
     const envelope = await apiGet(productCatalogPaths.templates);
     return asArray(unwrapData(envelope));
