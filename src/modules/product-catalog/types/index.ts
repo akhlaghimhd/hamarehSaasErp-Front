@@ -147,4 +147,5 @@ export const FULFILLMENT_OPTIONS = [
   { value: 2, label: "خدمت" },
   { value: 3, label: "دیجیتال / لایسنس" },
   { value: 4, label: "اشتراک" },
+  { value: 5, label: "بسته ترکیبی" },
 ] as const;
