@@ -154,17 +154,7 @@ export const productCatalogService = {
     payload: CreateProductVariantPayload
   ): Promise<ProductVariantDto> {
     const envelope = await apiPost(productCatalogPaths.templateVariants(templateId), {
-      sku: payload.sku,
-      barcode: payload.barcode,
-      name_override: payload.name_override,
-      is_active: payload.is_active,
-      is_stockable: payload.is_stockable,
-      valuation_method: payload.valuation_method,
-      requires_batch: payload.requires_batch,
-      requires_serial: payload.requires_serial,
-      weight_net: payload.weight_net,
-      weight_gross: payload.weight_gross,
-      weight_uom_code: payload.weight_uom_code,
+      ...payload,
     });
     return unwrapData<ProductVariantDto>(envelope);
   },
@@ -173,19 +163,7 @@ export const productCatalogService = {
     variantId: string,
     payload: UpdateProductVariantPayload
   ): Promise<ProductVariantDto> {
-    const body: Record<string, unknown> = {};
-    if (payload.sku != null) body.sku = payload.sku;
-    if (payload.barcode !== undefined) body.barcode = payload.barcode;
-    if (payload.name_override !== undefined) body.name_override = payload.name_override;
-    if (payload.is_active != null) body.is_active = payload.is_active;
-    if (payload.is_stockable !== undefined) body.is_stockable = payload.is_stockable;
-    if (payload.valuation_method !== undefined) body.valuation_method = payload.valuation_method;
-    if (payload.requires_batch != null) body.requires_batch = payload.requires_batch;
-    if (payload.requires_serial != null) body.requires_serial = payload.requires_serial;
-    if (payload.weight_net !== undefined) body.weight_net = payload.weight_net;
-    if (payload.weight_gross !== undefined) body.weight_gross = payload.weight_gross;
-    if (payload.weight_uom_code !== undefined) body.weight_uom_code = payload.weight_uom_code;
-    const envelope = await apiPut(productCatalogPaths.variant(variantId), body);
+    const envelope = await apiPut(productCatalogPaths.variant(variantId), { ...payload });
     return unwrapData<ProductVariantDto>(envelope);
   },
 
