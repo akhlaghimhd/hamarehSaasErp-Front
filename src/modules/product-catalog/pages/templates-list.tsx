@@ -6,9 +6,16 @@ import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
 import { VariantsSheet } from "../components/variants-sheet";
 import {
+  defaultsForKind,
+  inferKind,
+  PRODUCT_KIND_OPTIONS,
+  type ProductKind,
+} from "../lib/product-kind";
+import {
   FULFILLMENT_OPTIONS,
   LIFECYCLE_OPTIONS,
   lifecycleLabel,
+  type ProductCategoryDto,
   type ProductTemplateDto,
   type ProductVariantDto,
 } from "../types";
@@ -61,12 +68,14 @@ const PERM_UPDATE = "product-catalog.template.update";
 const PERM_DELETE = "product-catalog.template.delete";
 
 type LifeFilter = "all" | "1" | "2" | "3" | "4";
-type KindFilter = "all" | "stockable" | "sellable" | "service";
+type KindFilter = "all" | ProductKind;
 
 type FormState = {
+  kind: ProductKind;
   code: string;
   name: string;
   description: string;
+  categoryId: string;
   defaultSku: string;
   baseUom: string;
   taxCategory: string;
@@ -82,34 +91,44 @@ type FormState = {
   isSubscription: boolean;
   isBundle: boolean;
   createDefaultVariant: boolean;
+  showAdvanced: boolean;
 };
 
-const emptyForm = (): FormState => ({
-  code: "",
-  name: "",
-  description: "",
-  defaultSku: "",
-  baseUom: "EA",
-  taxCategory: "",
-  lifecycleStatus: 2,
-  fulfillment: 1,
-  isStockable: true,
-  isSellable: true,
-  isPurchasable: true,
-  isManufacturable: false,
-  isService: false,
-  isDigital: false,
-  isLicense: false,
-  isSubscription: false,
-  isBundle: false,
-  createDefaultVariant: true,
-});
+const emptyForm = (): FormState => {
+  const d = defaultsForKind("physical");
+  return {
+    kind: "physical",
+    code: "",
+    name: "",
+    description: "",
+    categoryId: "",
+    defaultSku: "",
+    baseUom: d.baseUom,
+    taxCategory: "",
+    lifecycleStatus: 2,
+    fulfillment: d.fulfillment,
+    isStockable: d.isStockable,
+    isSellable: d.isSellable,
+    isPurchasable: d.isPurchasable,
+    isManufacturable: d.isManufacturable,
+    isService: d.isService,
+    isDigital: d.isDigital,
+    isLicense: d.isLicense,
+    isSubscription: d.isSubscription,
+    isBundle: d.isBundle,
+    createDefaultVariant: true,
+    showAdvanced: false,
+  };
+};
 
 function formFromRow(row: ProductTemplateDto): FormState {
+  const kind = inferKind(row);
   return {
+    kind,
     code: row.code,
     name: row.name,
     description: row.description ?? "",
+    categoryId: row.product_category_id ?? "",
     defaultSku: "",
     baseUom: row.base_uom_code || "EA",
     taxCategory: row.tax_category_code || "",
@@ -125,6 +144,7 @@ function formFromRow(row: ProductTemplateDto): FormState {
     isSubscription: !!row.is_subscription,
     isBundle: !!row.is_bundle,
     createDefaultVariant: true,
+    showAdvanced: false,
   };
 }
 
@@ -136,6 +156,7 @@ export function ProductTemplatesListPage() {
 
   const [rows, setRows] = useState<ProductTemplateDto[]>([]);
   const [variants, setVariants] = useState<ProductVariantDto[]>([]);
+  const [categories, setCategories] = useState<ProductCategoryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -157,16 +178,38 @@ export function ProductTemplatesListPage() {
     setDirty(true);
   };
 
+  const applyKind = (kind: ProductKind) => {
+    const d = defaultsForKind(kind);
+    setForm((prev) => ({
+      ...prev,
+      kind,
+      isStockable: d.isStockable,
+      isSellable: d.isSellable,
+      isPurchasable: d.isPurchasable,
+      isManufacturable: d.isManufacturable,
+      isService: d.isService,
+      isDigital: d.isDigital,
+      isLicense: d.isLicense,
+      isSubscription: d.isSubscription,
+      isBundle: d.isBundle,
+      fulfillment: d.fulfillment,
+      baseUom: prev.baseUom && prev.kind === kind ? prev.baseUom : d.baseUom,
+    }));
+    setDirty(true);
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [t, v] = await Promise.all([
+      const [t, v, c] = await Promise.all([
         productCatalogService.listTemplates(),
         productCatalogService.listVariants().catch(() => [] as ProductVariantDto[]),
+        productCatalogService.listCategories().catch(() => [] as ProductCategoryDto[]),
       ]);
       setRows(t);
       setVariants(v);
+      setCategories(c);
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : "بارگذاری کاتالوگ محصول ناموفق بود.");
     } finally {
@@ -183,9 +226,7 @@ export function ProductTemplatesListPage() {
     return rows.filter((r) => {
       if (q && !r.code?.toLowerCase().includes(q) && !r.name?.toLowerCase().includes(q)) return false;
       if (lifeFilter !== "all" && String(r.lifecycle_status ?? 1) !== lifeFilter) return false;
-      if (kindFilter === "stockable" && r.is_stockable === false) return false;
-      if (kindFilter === "sellable" && r.is_sellable === false && r.is_saleable === false) return false;
-      if (kindFilter === "service" && !r.is_service) return false;
+      if (kindFilter !== "all" && inferKind(r) !== kindFilter) return false;
       return true;
     });
   }, [rows, query, lifeFilter, kindFilter]);
@@ -199,6 +240,9 @@ export function ProductTemplatesListPage() {
     }
     return m;
   }, [variants]);
+
+  const categoryName = (id?: string | null) =>
+    categories.find((c) => c.product_category_id === id)?.name;
 
   const resetForm = () => {
     setForm(emptyForm());
@@ -241,6 +285,7 @@ export function ProductTemplatesListPage() {
       const common = {
         name: form.name.trim(),
         description: form.description.trim() || undefined,
+        product_category_id: form.categoryId || undefined,
         is_stockable: form.isStockable,
         is_sellable: form.isSellable,
         is_purchasable: form.isPurchasable,
@@ -265,7 +310,7 @@ export function ProductTemplatesListPage() {
           create_default_variant: form.createDefaultVariant,
           default_sku: form.defaultSku.trim() || undefined,
         });
-        toast.success("قالب محصول ایجاد شد.");
+        toast.success("قالب محصول ایجاد شد. از آیکن لایه‌ها Variant و قیمت را مدیریت کنید.");
       }
       setOpen(false);
       resetForm();
@@ -306,7 +351,7 @@ export function ProductTemplatesListPage() {
     <div className="space-y-4 p-3 md:p-4">
       <PageHeader
         title="کاتالوگ محصول"
-        description="قالب محصول را تعریف کنید؛ سپس با دکمه لایه‌ها واحدهای فروش (Variant/SKU) مثل رنگ و سایز بسازید."
+        description="نوع محصول را انتخاب کنید، قالب را بسازید، سپس با لایه‌ها واحد فروش (SKU) و قیمت را مدیریت کنید."
         actions={
           canCreate ? (
             <Button size="sm" className="gap-1.5" onClick={openCreate}>
@@ -333,12 +378,12 @@ export function ProductTemplatesListPage() {
             </SelectContent>
           </Select>
           <Select value={kindFilter} onValueChange={(v) => setKindFilter(v as KindFilter)}>
-            <SelectTrigger className="h-9 w-[140px]"><SelectValue placeholder="نوع" /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[150px]"><SelectValue placeholder="نوع" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">همه انواع</SelectItem>
-              <SelectItem value="stockable">انباردار</SelectItem>
-              <SelectItem value="sellable">قابل فروش</SelectItem>
-              <SelectItem value="service">خدمت</SelectItem>
+              {PRODUCT_KIND_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Button variant="outline" size="sm" className="h-9" onClick={() => void load()} disabled={loading}>
@@ -362,7 +407,7 @@ export function ProductTemplatesListPage() {
         <EmptyState
           icon={Boxes}
           title={query ? "نتیجه‌ای پیدا نشد" : "محصولی ثبت نشده است"}
-          description="ابتدا قالب بسازید؛ بعد Variantهای رنگی/سایز را اضافه کنید."
+          description="نوع (فیزیکی، خدمت، دیجیتال، …) را انتخاب کنید و قالب بسازید."
           actionLabel={canCreate && !query ? "افزودن محصول" : undefined}
           onAction={canCreate && !query ? openCreate : undefined}
         />
@@ -374,9 +419,9 @@ export function ProductTemplatesListPage() {
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="text-right">کد</TableHead>
                   <TableHead className="text-right">نام</TableHead>
-                  <TableHead className="text-right">وضعیت</TableHead>
-                  <TableHead className="text-right">واحد</TableHead>
                   <TableHead className="text-right">نوع</TableHead>
+                  <TableHead className="text-right">دسته</TableHead>
+                  <TableHead className="text-right">وضعیت</TableHead>
                   <TableHead className="text-right">SKU</TableHead>
                   <TableHead className="w-[120px] text-right">عملیات</TableHead>
                 </TableRow>
@@ -385,28 +430,28 @@ export function ProductTemplatesListPage() {
                 {filtered.map((r) => {
                   const life = lifecycleLabel(r.lifecycle_status);
                   const vs = variantsByTemplate.get(r.product_template_id) ?? [];
-                  const kinds: string[] = [];
-                  if (r.is_stockable !== false) kinds.push("انبار");
-                  if (r.is_sellable !== false && r.is_saleable !== false) kinds.push("فروش");
-                  if (r.is_service) kinds.push("خدمت");
-                  if (r.is_digital || r.is_license) kinds.push("دیجیتال");
-                  if (r.is_subscription) kinds.push("اشتراک");
-                  if (r.is_bundle) kinds.push("بسته");
-                  if (r.is_manufacturable) kinds.push("تولید");
+                  const kind = inferKind(r);
+                  const kindLabel = PRODUCT_KIND_OPTIONS.find((o) => o.value === kind)?.label ?? kind;
                   return (
                     <TableRow key={r.product_template_id}>
                       <TableCell className="font-mono text-xs">{r.code}</TableCell>
-                      <TableCell className="max-w-[220px] truncate font-medium">{r.name}</TableCell>
+                      <TableCell className="max-w-[200px] truncate font-medium">{r.name}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{kindLabel}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {categoryName(r.product_category_id) || "—"}
+                      </TableCell>
                       <TableCell><StatusChip label={life.label} tone={life.tone} /></TableCell>
-                      <TableCell className="text-muted-foreground">{r.base_uom_code || "EA"}</TableCell>
-                      <TableCell className="max-w-[160px] text-xs text-muted-foreground">{kinds.join(" · ") || "—"}</TableCell>
                       <TableCell className="text-muted-foreground">
                         {toFaDigits(String(vs.length))}
-                        {vs[0]?.sku ? <span className="ms-1 font-mono text-xs text-foreground">({vs[0].sku}{vs.length > 1 ? "، …" : ""})</span> : null}
+                        {vs[0]?.sku ? (
+                          <span className="ms-1 font-mono text-xs text-foreground">
+                            ({vs[0].sku}{vs.length > 1 ? "، …" : ""})
+                          </span>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-0.5">
-                          <Button size="icon" variant="ghost" className="h-8 w-8" title="واحدهای فروش" onClick={() => setVariantsFocus(r)}>
+                          <Button size="icon" variant="ghost" className="h-8 w-8" title="واحدهای فروش و قیمت" onClick={() => setVariantsFocus(r)}>
                             <Layers className="h-3.5 w-3.5" />
                           </Button>
                           {canUpdate ? (
@@ -437,10 +482,38 @@ export function ProductTemplatesListPage() {
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetHeader className="space-y-1 border-b border-border/60 px-5 py-4 text-right">
             <SheetTitle>{editing ? "ویرایش محصول" : "افزودن محصول"}</SheetTitle>
-            <SheetDescription>مشخصات قالب و نوع؛ بعداً Variantهای جدا (رنگ/سایز) اضافه کنید.</SheetDescription>
+            <SheetDescription>
+              اول نوع را مشخص کنید؛ فیلدهای مرتبط خودکار تنظیم می‌شوند. جزئیات پیشرفته اختیاری است.
+            </SheetDescription>
           </SheetHeader>
-          <div className="flex-1 space-y-6 overflow-y-auto px-5 py-4">
+
+          <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
             {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
+
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold">نوع محصول</h3>
+              <div className="grid grid-cols-1 gap-2">
+                {PRODUCT_KIND_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    onClick={() => applyKind(o.value)}
+                    className={cn(
+                      "rounded-lg border px-3 py-2 text-right transition-colors",
+                      form.kind === o.value
+                        ? "border-primary bg-primary/5"
+                        : "border-border/60 hover:bg-muted/40"
+                    )}
+                  >
+                    <div className="text-sm font-medium">{o.label}</div>
+                    <div className="text-[11px] text-muted-foreground">{o.hint}</div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <Separator />
+
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">هویت</h3>
               <div className="grid grid-cols-2 gap-3">
@@ -450,7 +523,7 @@ export function ProductTemplatesListPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label>SKU پیش‌فرض</Label>
-                  <Input className="h-9 font-mono text-xs" value={form.defaultSku} disabled={!!editing} onChange={(e) => patchForm("defaultSku", e.target.value)} />
+                  <Input className="h-9 font-mono text-xs" value={form.defaultSku} disabled={!!editing} onChange={(e) => patchForm("defaultSku", e.target.value)} placeholder="اختیاری" />
                 </div>
               </div>
               <div className="space-y-1.5">
@@ -458,11 +531,33 @@ export function ProductTemplatesListPage() {
                 <Input className="h-9" value={form.name} onChange={(e) => patchForm("name", e.target.value)} />
               </div>
               <div className="space-y-1.5">
+                <Label>دسته</Label>
+                <Select
+                  value={form.categoryId || "__none"}
+                  onValueChange={(v) => patchForm("categoryId", v === "__none" ? "" : v)}
+                >
+                  <SelectTrigger className="h-9"><SelectValue placeholder="بدون دسته" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none">بدون دسته</SelectItem>
+                    {categories.map((c) => (
+                      <SelectItem key={c.product_category_id} value={c.product_category_id}>
+                        {c.name} ({c.code})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {categories.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">هنوز دسته‌ای نیست؛ می‌توانید بعداً از API/مدیریت دسته اضافه کنید.</p>
+                ) : null}
+              </div>
+              <div className="space-y-1.5">
                 <Label>توضیح</Label>
                 <Input className="h-9" value={form.description} onChange={(e) => patchForm("description", e.target.value)} />
               </div>
             </section>
+
             <Separator />
+
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">عملیاتی</h3>
               <div className="grid grid-cols-2 gap-3">
@@ -481,6 +576,25 @@ export function ProductTemplatesListPage() {
                   <Label>واحد پایه</Label>
                   <Input className="h-9" value={form.baseUom} onChange={(e) => patchForm("baseUom", e.target.value)} />
                 </div>
+              </div>
+              {!editing ? (
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Checkbox checked={form.createDefaultVariant} onCheckedChange={(c) => patchForm("createDefaultVariant", c === true)} />
+                  ساخت خودکار یک Variant پیش‌فرض
+                </label>
+              ) : null}
+            </section>
+
+            <button
+              type="button"
+              className="text-xs text-primary underline-offset-2 hover:underline"
+              onClick={() => patchForm("showAdvanced", !form.showAdvanced)}
+            >
+              {form.showAdvanced ? "مخفی کردن جزئیات پیشرفته" : "نمایش جزئیات پیشرفته (پرچم‌ها و تحویل)"}
+            </button>
+
+            {form.showAdvanced ? (
+              <section className="space-y-3 rounded-lg border border-border/60 p-3">
                 <div className="space-y-1.5">
                   <Label>پروفایل تحویل</Label>
                   <Select value={String(form.fulfillment)} onValueChange={(v) => patchForm("fulfillment", Number(v))}>
@@ -496,39 +610,32 @@ export function ProductTemplatesListPage() {
                   <Label>کد مالیاتی</Label>
                   <Input className="h-9" value={form.taxCategory} onChange={(e) => patchForm("taxCategory", e.target.value)} />
                 </div>
-              </div>
-            </section>
-            <Separator />
-            <section className="space-y-3">
-              <h3 className="text-sm font-semibold">نوع و قابلیت‌ها</h3>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {([
-                  ["isStockable", "قابل انبارداری"],
-                  ["isSellable", "قابل فروش"],
-                  ["isPurchasable", "قابل خرید"],
-                  ["isManufacturable", "قابل تولید"],
-                  ["isService", "خدمت"],
-                  ["isDigital", "دیجیتال"],
-                  ["isLicense", "لایسنس"],
-                  ["isSubscription", "اشتراک"],
-                  ["isBundle", "بسته ترکیبی"],
-                ] as const).map(([key, label]) => (
-                  <label key={key} className={cn("flex cursor-pointer items-center gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm", form[key] && "border-primary/40 bg-primary/5")}>
-                    <Checkbox checked={form[key]} onCheckedChange={(c) => patchForm(key, c === true)} />
-                    {label}
-                  </label>
-                ))}
-              </div>
-              {!editing ? (
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Checkbox checked={form.createDefaultVariant} onCheckedChange={(c) => patchForm("createDefaultVariant", c === true)} />
-                  ساخت خودکار یک Variant پیش‌فرض
-                </label>
-              ) : null}
-            </section>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {([
+                    ["isStockable", "قابل انبارداری"],
+                    ["isSellable", "قابل فروش"],
+                    ["isPurchasable", "قابل خرید"],
+                    ["isManufacturable", "قابل تولید"],
+                    ["isService", "خدمت"],
+                    ["isDigital", "دیجیتال"],
+                    ["isLicense", "لایسنس"],
+                    ["isSubscription", "اشتراک"],
+                    ["isBundle", "بسته ترکیبی"],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} className={cn("flex cursor-pointer items-center gap-2 rounded-md border border-border/50 px-2 py-1.5 text-sm", form[key] && "border-primary/40 bg-primary/5")}>
+                      <Checkbox checked={form[key]} onCheckedChange={(c) => patchForm(key, c === true)} />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </div>
+
           <SheetFooter className="mt-auto flex-row gap-2 border-t border-border/60 px-5 py-3 sm:justify-start">
-            <Button onClick={() => void onSubmit()} disabled={saving}>{saving ? "ذخیره…" : editing ? "ذخیره تغییرات" : "ثبت محصول"}</Button>
+            <Button onClick={() => void onSubmit()} disabled={saving}>
+              {saving ? "ذخیره…" : editing ? "ذخیره تغییرات" : "ثبت محصول"}
+            </Button>
             <Button variant="outline" onClick={closeDrawer} disabled={saving}>انصراف</Button>
           </SheetFooter>
         </SheetContent>
