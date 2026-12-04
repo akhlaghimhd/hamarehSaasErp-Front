@@ -45,6 +45,14 @@ export type ProductVariantDto = {
   weight_net?: number | string | null;
   weight_gross?: number | string | null;
   weight_uom_code?: string | null;
+  length_val?: number | string | null;
+  width_val?: number | string | null;
+  height_val?: number | string | null;
+  dimension_uom_code?: string | null;
+  min_order_qty?: number | string | null;
+  order_multiple?: number | string | null;
+  notes?: string | null;
+  image_url?: string | null;
   created_at?: string;
 };
 
@@ -86,6 +94,14 @@ export type CreateProductVariantPayload = {
   weight_net?: number | null;
   weight_gross?: number | null;
   weight_uom_code?: string | null;
+  length_val?: number | null;
+  width_val?: number | null;
+  height_val?: number | null;
+  dimension_uom_code?: string | null;
+  min_order_qty?: number | null;
+  order_multiple?: number | null;
+  notes?: string | null;
+  image_url?: string | null;
 };
 
 export type UpdateProductVariantPayload = Partial<CreateProductVariantPayload>;
