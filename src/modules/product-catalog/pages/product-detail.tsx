@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
 import { VariantsPanel } from "../components/variants-panel";
 import { AttributeMatrixPanel } from "../components/attribute-matrix-panel";
+import { ProductPricingPanel } from "../components/product-pricing-panel";
 import { PRODUCT_KIND_OPTIONS } from "../lib/product-kind";
 import { getProductFocusId, PRODUCT_LIST_HREF } from "../lib/product-focus";
 import { lifecycleLabel, type ProductCategoryDto, type ProductTemplateDto } from "../types";
@@ -248,10 +249,7 @@ export function ProductDetailPage() {
         ) : null}
         {tab === "pricing" ? (
           <div className="rounded-xl border border-border/70 bg-card p-5">
-            <p className="mb-4 text-sm text-muted-foreground">
-              قیمت روی هر واحد فروش (SKU) ثبت می‌شود. از آیکن اسکناس روی هر ردیف استفاده کنید.
-            </p>
-            <VariantsPanel template={template} showMatrix={false} />
+            <ProductPricingPanel template={template} />
           </div>
         ) : null}
       </div>
