@@ -14,6 +14,7 @@ import {
   VALUATION_OPTIONS,
   type VariantForm,
 } from "./variant-form-utils";
+import { VariantImageGallery } from "./variant-image-gallery";
 import { usePermission } from "@/auth";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -282,10 +283,6 @@ export function VariantsPanel({ template, onChanged }: Props) {
                 </div>
                 <Input className="font-mono" value={form.barcode} onChange={(e) => setForm((f) => ({ ...f, barcode: e.target.value }))} />
               </div>
-              <div className="space-y-1.5">
-                <Label>آدرس تصویر</Label>
-                <Input dir="ltr" className="text-left" value={form.imageUrl} onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))} placeholder="https://..." />
-              </div>
             </div>
           </section>
 
@@ -297,6 +294,14 @@ export function VariantsPanel({ template, onChanged }: Props) {
               <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.requiresSerial} onCheckedChange={(c) => setForm((f) => ({ ...f, requiresSerial: !!c }))} />سریال</label>
             </div>
           </section>
+
+          {editing ? (
+            <VariantImageGallery variantId={editing.product_variant_id} canEdit={canUpdate} />
+          ) : (
+            <p className="rounded-lg border border-dashed border-border/70 bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
+              پس از ذخیرهٔ واحد فروش، در ویرایش می‌توانید گالری تصاویر را مدیریت کنید.
+            </p>
+          )}
 
           <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setFormMoreOpen((o) => !o)}>
             {formMoreOpen ? "بستن جزئیات انبار، ابعاد و فروش" : "جزئیات انبار، ابعاد بسته‌بندی و فروش"}
