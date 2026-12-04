@@ -17,6 +17,7 @@ import { cn, toFaDigits } from "@/shared/lib/utils";
 
 const PERM_VIEW = "pricing.list.view";
 const PERM_MANAGE = "pricing.list.manage";
+const PAGE_SIZE = 25;
 
 type RowPrice = {
   input: string;
@@ -71,6 +72,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
   const [onlyActive, setOnlyActive] = useState(true);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [skuQuery, setSkuQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   const activeList = useMemo(
     () => lists.find((l) => l.price_list_id === priceListId) ?? null,
@@ -140,48 +142,53 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     if (companyId) void loadListsForCompany(companyId);
   }, [companyId, loadListsForCompany]);
 
-  const resolveAll = useCallback(async () => {
-    if (!companyId.trim() || !priceListId.trim() || variants.length === 0) return;
-    setResolving(true);
-    const next: Record<string, RowPrice> = { ...prices };
-    await Promise.all(
-      variants.map(async (v) => {
-        const id = v.product_variant_id;
-        try {
-          const r = await pricingService.resolve({
-            company_id: companyId.trim(),
-            product_variant_id: id,
-            price_list_id: priceListId,
-            qty: 1,
-          });
-          const unit = Number(r.unit_price ?? r.price ?? NaN);
-          next[id] = {
-            input: Number.isFinite(unit) ? String(unit) : next[id]?.input ?? "",
-            minQty: r.min_qty != null ? String(r.min_qty) : next[id]?.minQty ?? "1",
-            resolved: Number.isFinite(unit) ? unit : null,
-            currency: r.currency_code ?? activeList?.currency_code ?? null,
-            saving: false,
-            status: Number.isFinite(unit) ? "ok" : "missing",
-          };
-        } catch {
-          next[id] = {
-            ...(next[id] ?? emptyRow()),
-            resolved: null,
-            currency: activeList?.currency_code ?? null,
-            saving: false,
-            status: "missing",
-          };
-        }
-      })
-    );
-    setPrices(next);
-    setResolving(false);
-  }, [companyId, priceListId, variants, prices, activeList?.currency_code]);
-
-  useEffect(() => {
-    if (companyId && priceListId && variants.length > 0) void resolveAll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyId, priceListId, variants.length]);
+  // مهم: resolve خودکار برای همه SKUها ممنوع — باعث قفل شدن صفحه می‌شد
+  const resolveRows = useCallback(
+    async (rows: ProductVariantDto[]) => {
+      if (!companyId.trim() || !priceListId.trim() || rows.length === 0) return;
+      setResolving(true);
+      const next: Record<string, RowPrice> = {};
+      // سریالی / دسته‌ای کوچک تا سرور و مرورگر نترکد
+      const chunk = 8;
+      for (let i = 0; i < rows.length; i += chunk) {
+        const slice = rows.slice(i, i + chunk);
+        await Promise.all(
+          slice.map(async (v) => {
+            const id = v.product_variant_id;
+            try {
+              const r = await pricingService.resolve({
+                company_id: companyId.trim(),
+                product_variant_id: id,
+                price_list_id: priceListId,
+                qty: 1,
+              });
+              const unit = Number(r.unit_price ?? r.price ?? NaN);
+              next[id] = {
+                input: Number.isFinite(unit) ? String(unit) : "",
+                minQty: r.min_qty != null ? String(r.min_qty) : "1",
+                resolved: Number.isFinite(unit) ? unit : null,
+                currency: r.currency_code ?? activeList?.currency_code ?? null,
+                saving: false,
+                status: Number.isFinite(unit) ? "ok" : "missing",
+              };
+            } catch {
+              next[id] = {
+                input: "",
+                minQty: "1",
+                resolved: null,
+                currency: activeList?.currency_code ?? null,
+                saving: false,
+                status: "missing",
+              };
+            }
+          })
+        );
+        setPrices((p) => ({ ...p, ...next }));
+      }
+      setResolving(false);
+    },
+    [companyId, priceListId, activeList?.currency_code]
+  );
 
   const onCreateList = async () => {
     if (!canManage) {
@@ -253,7 +260,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
           currency: activeList?.currency_code ?? p[variantId]?.currency,
         },
       }));
-      toast.success("قیمت در لیست این شرکت ذخیره شد.");
+      toast.success("قیمت ذخیره شد.");
     } catch (e) {
       setPrices((p) => ({
         ...p,
@@ -263,7 +270,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     }
   };
 
-  const visibleVariants = useMemo(() => {
+  const filteredVariants = useMemo(() => {
     const q = skuQuery.trim().toLowerCase();
     return variants.filter((v) => {
       if (onlyActive && v.is_active === false) return false;
@@ -275,6 +282,17 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     });
   }, [variants, onlyActive, onlyMissing, skuQuery, prices]);
 
+  const pageCount = Math.max(1, Math.ceil(filteredVariants.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageRows = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredVariants.slice(start, start + PAGE_SIZE);
+  }, [filteredVariants, safePage]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [skuQuery, onlyActive, onlyMissing, companyId, priceListId]);
+
   const applyBulk = async () => {
     if (!canManage || !priceListId) return;
     const amount = Number(bulkPrice);
@@ -282,20 +300,13 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       toast.error("قیمت گروهی معتبر نیست.");
       return;
     }
-    if (visibleVariants.length === 0) {
-      toast.error("ردیفی برای اعمال گروهی نیست.");
+    if (pageRows.length === 0) {
+      toast.error("ردیفی در این صفحه نیست.");
       return;
     }
     setBulkSaving(true);
     let ok = 0;
-    for (const v of visibleVariants) {
-      setPrices((p) => ({
-        ...p,
-        [v.product_variant_id]: {
-          ...(p[v.product_variant_id] ?? emptyRow()),
-          input: String(amount),
-        },
-      }));
+    for (const v of pageRows) {
       try {
         await pricingService.addItem(priceListId, {
           product_variant_id: v.product_variant_id,
@@ -327,7 +338,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       }
     }
     setBulkSaving(false);
-    toast.success(`قیمت گروهی برای ${toFaDigits(String(ok))} واحد ذخیره شد.`);
+    toast.success(`قیمت گروهی برای ${toFaDigits(String(ok))} ردیف این صفحه ذخیره شد.`);
   };
 
   if (!canView) {
@@ -361,24 +372,11 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
   return (
     <div className="space-y-5">
       <div className="space-y-2 rounded-xl border border-border/70 bg-card p-4 text-sm">
-        <p className="font-medium text-foreground">پوشش این تب (موج فعلی)</p>
-        <ul className="list-disc space-y-1.5 pe-5 text-muted-foreground">
-          <li>
-            <span className="text-foreground">شرکت کوچک / تک‌شرکتی:</span> یک شرکت + یک لیست پیش‌فرض
-            کافی است؛ لازم نیست چند لیست بسازید.
-          </li>
-          <li>
-            <span className="text-foreground">هلدینگ:</span> برای هر شرکت لیست جدا؛ قیمت شرکت A روی شرکت B
-            نمی‌نشیند.
-          </li>
-          <li>
-            <span className="text-foreground">شعبه:</span> قیمت در سطح شرکت است (نه شعبه جدا در این موج).
-          </li>
-          <li>
-            <span className="text-foreground">نمایندگی:</span> این تب قیمت پایه شرکت است؛ قیمت کانال از توافق
-            Channel می‌آید (موج جدا).
-          </li>
-        </ul>
+        <p className="font-medium text-foreground">قیمت روی لیست شرکت</p>
+        <p className="text-muted-foreground">
+          قیمت‌ها را فقط برای ردیف‌های لازم وارد کنید. بارگذاری خودکار برای همه SKUها غیرفعال است تا صفحه
+          قفل نشود — از دکمه «بارگذاری قیمت‌های این صفحه» استفاده کنید.
+        </p>
         <p className="text-xs text-muted-foreground">
           محصول: <span className="font-medium text-foreground">{template.name}</span>
           {companyLabel ? (
@@ -386,7 +384,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
               {" · "}شرکت: <span className="font-medium text-foreground">{companyLabel}</span>
             </>
           ) : null}
-          {isSingleCompany ? " · حالت تک‌شرکتی" : null}
+          {isSingleCompany ? " · تک‌شرکتی" : null}
         </p>
       </div>
 
@@ -433,11 +431,11 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
             size="sm"
             variant="outline"
             className="w-full gap-1"
-            disabled={resolving || !priceListId || !companyId}
-            onClick={() => void resolveAll()}
+            disabled={resolving || !priceListId || !companyId || pageRows.length === 0}
+            onClick={() => void resolveRows(pageRows)}
           >
             {resolving ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            بارگذاری قیمت‌ها
+            بارگذاری قیمت‌های این صفحه
           </Button>
         </div>
       </div>
@@ -445,9 +443,6 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       {companyId && lists.length === 0 && !loadingLists ? (
         <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-muted/10 p-4">
           <p className="text-sm font-medium">این شرکت هنوز لیست قیمت ندارد</p>
-          <p className="text-xs text-muted-foreground">
-            برای شرکت کوچک معمولاً یک لیست با کد STD کافی است.
-          </p>
           {canManage ? (
             <div className="grid gap-2 sm:grid-cols-5">
               <Input placeholder="کد" value={newListCode} onChange={(e) => setNewListCode(e.target.value)} />
@@ -463,7 +458,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                   checked={newListDefault}
                   onChange={(e) => setNewListDefault(e.target.checked)}
                 />
-                پیش‌فرض شرکت
+                پیش‌فرض
               </label>
               <Button type="button" size="sm" disabled={creatingList} onClick={() => void onCreateList()}>
                 {creatingList ? "…" : "ایجاد لیست"}
@@ -502,7 +497,6 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       {variants.length === 0 ? (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">
           <p className="font-medium text-foreground">SKUای برای این محصول نیست.</p>
-          <p className="mt-1 text-muted-foreground">ابتدا در تب واحدهای فروش واحد بسازید.</p>
         </div>
       ) : (
         <>
@@ -545,12 +539,13 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                   disabled={bulkSaving}
                   onClick={() => void applyBulk()}
                 >
-                  {bulkSaving ? "…" : "اعمال روی ردیف‌های可见"}
+                  {bulkSaving ? "…" : "اعمال روی این صفحه"}
                 </Button>
               </div>
             ) : null}
             <span className="text-xs text-muted-foreground">
-              {toFaDigits(String(visibleVariants.length))} / {toFaDigits(String(variants.length))}
+              {toFaDigits(String(filteredVariants.length))} واحد · صفحه{" "}
+              {toFaDigits(String(safePage))} از {toFaDigits(String(pageCount))}
             </span>
           </div>
 
@@ -569,14 +564,14 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                 </tr>
               </thead>
               <tbody>
-                {visibleVariants.length === 0 ? (
+                {pageRows.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">
-                      با فیلتر فعلی ردیفی نیست.
+                      ردیفی نیست.
                     </td>
                   </tr>
                 ) : (
-                  visibleVariants.map((v) => {
+                  pageRows.map((v) => {
                     const row = prices[v.product_variant_id] ?? emptyRow();
                     const inactive = v.is_active === false;
                     return (
@@ -670,18 +665,29 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
             </table>
           </div>
 
-          <p className="text-xs text-muted-foreground">
-            «از مقدار» برای پله قیمت عمده است (مثلاً از ۱۰ عدد به بالا). برای خرده همان ۱ بگذارید.
-            {activeList ? (
-              <>
-                {" "}لیست:{" "}
-                <span className="font-medium text-foreground">
-                  {activeList.code}
-                  {activeList.is_default ? " · پیش‌فرض" : ""}
-                </span>
-              </>
-            ) : null}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              قبلی
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              صفحه {toFaDigits(String(safePage))} / {toFaDigits(String(pageCount))}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={safePage >= pageCount}
+              onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+            >
+              بعدی
+            </Button>
+          </div>
         </>
       )}
     </div>
