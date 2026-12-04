@@ -98,18 +98,13 @@ export const pricingService = {
 
   async listItems(
     priceListId: string,
-    productVariantIds?: string[],
-    opts?: { productTemplateId?: string }
+    productVariantIds?: string[]
   ): Promise<PriceListItemDto[]> {
-    const params: Record<string, string> = {};
-    // Prefer template_id (one UUID) over a multi-KB comma list of variant ids
-    if (opts?.productTemplateId) {
-      params.product_template_id = opts.productTemplateId;
-    } else if (productVariantIds && productVariantIds.length) {
-      params.product_variant_ids = productVariantIds.join(",");
-    }
     const envelope = await apiGet(pricingPaths.priceListItems(priceListId), {
-      params: Object.keys(params).length ? params : undefined,
+      params:
+        productVariantIds && productVariantIds.length
+          ? { product_variant_ids: productVariantIds.join(",") }
+          : undefined,
     });
     return asArray(unwrapData(envelope));
   },

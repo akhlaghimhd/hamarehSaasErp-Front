@@ -37,30 +37,23 @@ export type WarehouseOption = {
   company_id?: string;
 };
 
-const companiesCache: { at: number; rows: CompanyOption[] } = { at: 0, rows: [] };
-const COMPANIES_TTL_MS = 60_000;
-
 /** Best-effort unwrap of common list envelopes from Organization/Product/Inventory. */
 export const commercialLookups = {
-  async companies(force = false): Promise<CompanyOption[]> {
-    if (!force && companiesCache.rows.length && Date.now() - companiesCache.at < COMPANIES_TTL_MS) {
-      return companiesCache.rows;
-    }
+  async companies(): Promise<CompanyOption[]> {
     try {
-      const envelope = await apiGet("/organization/companies", { params: { light: true } });
+      const envelope = await apiGet("/organization/companies");
       const data = unwrapData<unknown>(envelope);
       // some APIs return { data: [], meta } or nested
-      let rows = asArray(
+      const rows = asArray(
         data as CompanyOption[] | { data?: CompanyOption[] }
       );
-      if (!rows.length && data && typeof data === "object" && Array.isArray((data as { items?: unknown }).items)) {
-        rows = (data as { items: CompanyOption[] }).items;
+      if (rows.length) return rows;
+      if (data && typeof data === "object" && Array.isArray((data as { items?: unknown }).items)) {
+        return (data as { items: CompanyOption[] }).items;
       }
-      companiesCache.at = Date.now();
-      companiesCache.rows = rows;
-      return rows;
+      return [];
     } catch {
-      return companiesCache.rows.length ? companiesCache.rows : [];
+      return [];
     }
   },
 

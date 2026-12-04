@@ -156,9 +156,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     setError(null);
     try {
       const [vs, cos] = await Promise.all([
-        productCatalogService.listVariants(template.product_template_id, {
-          withAttributes: false,
-        }),
+        productCatalogService.listVariants(template.product_template_id),
         commercialLookups.companies().catch(() => []),
       ]);
       setVariants(vs);
@@ -199,7 +197,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     }
   }, []);
 
-  const loadItems = useCallback(async (listId: string, vs: ProductVariantDto[], templateId?: string) => {
+  const loadItems = useCallback(async (listId: string, vs: ProductVariantDto[]) => {
     if (!listId || vs.length === 0) {
       setItemsByVariant({});
       return;
@@ -207,11 +205,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     setLoadingItems(true);
     try {
       const ids = vs.map((v) => v.product_variant_id);
-      const items = await pricingService.listItems(
-        listId,
-        undefined,
-        templateId ? { productTemplateId: templateId } : undefined
-      );
+      const items = await pricingService.listItems(listId, ids);
       const map: Record<string, PriceListItemDto[]> = {};
       for (const id of ids) map[id] = [];
       for (const it of items) {
@@ -240,9 +234,9 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
   }, [companyId, showTrash, loadListsForCompany]);
 
   useEffect(() => {
-    if (priceListId && variants.length) void loadItems(priceListId, variants, template.product_template_id);
+    if (priceListId && variants.length) void loadItems(priceListId, variants);
     else setItemsByVariant({});
-  }, [priceListId, variants, loadItems, template.product_template_id]);
+  }, [priceListId, variants, loadItems]);
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -424,7 +418,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
         uom_code: template.base_uom_code || "EA",
         min_qty: minQty,
       });
-      await loadItems(priceListId, variants, template.product_template_id);
+      await loadItems(priceListId, variants);
       toast.success("پله قیمت ذخیره شد.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "ذخیره ناموفق بود.");
@@ -478,7 +472,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
           }
         }
       }
-      await loadItems(priceListId, variants, template.product_template_id);
+      await loadItems(priceListId, variants);
       toast.success(
         `اعمال شد: ${toFaDigits(String(targets.length))} واحد × ${toFaDigits(String(tiers.length))} پله` +
           (fail ? ` (خطا: ${toFaDigits(String(fail))})` : "")
@@ -686,14 +680,9 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
+        <div className="relative flex-1 min-w-[160px]">
           <Search className="absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="h-8 w-48 pr-8"
-            placeholder="جستجوی کد / نام…"
-            value={skuQuery}
-            onChange={(e) => setSkuQuery(e.target.value)}
-          />
+          <Input className="h-8 pr-8 text-sm" placeholder="جستجوی کد واحد یا نام…" value={skuQuery} onChange={(e) => setSkuQuery(e.target.value)} />
         </div>
         <label className="flex items-center gap-1.5 text-xs">
           <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
@@ -703,47 +692,57 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
           <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />
           بدون قیمت
         </label>
-        {canManage ? (
-          <Button type="button" size="sm" variant="outline" className="h-8" onClick={toggleSelectAllFiltered}>
-            {allFilteredSelected ? "لغو انتخاب فیلتر" : "انتخاب همه فیلتر"}
-          </Button>
+        <Button type="button" size="sm" variant="outline" className="h-8" onClick={toggleSelectAllFiltered}>
+          {allFilteredSelected ? "لغو انتخاب فیلتر" : "انتخاب همهٔ فیلتر"}
+        </Button>
+        {loadingItems ? (
+          <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> در حال خواندن قیمت‌ها…
+          </span>
         ) : null}
-        {loadingItems ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}
-        <span className="text-xs text-muted-foreground mr-auto">
-          {toFaDigits(String(filteredSorted.length))} واحد
-          {selectedIds.length ? ` · ${toFaDigits(String(selectedIds.length))} انتخاب` : ""}
-        </span>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border/70">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="bg-muted/40 text-xs text-muted-foreground">
-            <tr>
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40 text-muted-foreground">
+            <tr className="text-right">
               <th className="w-10 p-2">
-                {canManage ? (
-                  <input
-                    type="checkbox"
-                    checked={pageRows.length > 0 && pageRows.every((v) => selected[v.product_variant_id])}
-                    ref={(el) => {
-                      if (el) el.indeterminate = somePageSelected && !pageRows.every((v) => selected[v.product_variant_id]);
-                    }}
-                    onChange={toggleSelectPage}
-                  />
-                ) : null}
+                <input
+                  type="checkbox"
+                  checked={pageRows.length > 0 && pageRows.every((v) => selected[v.product_variant_id])}
+                  ref={(el) => {
+                    if (el) {
+                      el.indeterminate =
+                        somePageSelected && !pageRows.every((v) => selected[v.product_variant_id]);
+                    }
+                  }}
+                  onChange={toggleSelectPage}
+                  title="انتخاب صفحه"
+                />
               </th>
-              <th className="p-2 text-right"><SortBtn k="sku" label="کد" /></th>
-              <th className="p-2 text-right"><SortBtn k="name" label="نام" /></th>
-              <th className="p-2 text-right"><SortBtn k="status" label="وضعیت" /></th>
-              <th className="p-2 text-right"><SortBtn k="tiers" label="پله‌ها" /></th>
-              <th className="p-2 text-right"><SortBtn k="price" label={`قیمت پایه (${currencyLabel})`} /></th>
-              <th className="p-2 text-right">عملیات</th>
+              <th className="w-8 p-2" />
+              <th className="p-2">
+                <SortBtn k="sku" label="کد واحد فروش" />
+              </th>
+              <th className="p-2">
+                <SortBtn k="name" label="نام" />
+              </th>
+              <th className="p-2">
+                <SortBtn k="status" label="وضعیت" />
+              </th>
+              <th className="p-2">
+                <SortBtn k="tiers" label="پله‌ها" />
+              </th>
+              <th className="p-2">
+                <SortBtn k="price" label={`قیمت پایه (${currencyLabel})`} />
+              </th>
             </tr>
           </thead>
           <tbody>
             {pageRows.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-6 text-center text-muted-foreground">
-                  واحد فروشی مطابق فیلتر نیست.
+                  ردیفی نیست. فیلتر را عوض کنید یا واحد فروش بسازید.
                 </td>
               </tr>
             ) : (
@@ -752,87 +751,104 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                 const tiers = itemsByVariant[id] ?? [];
                 const base = baseTier(tiers);
                 const open = !!expanded[id];
-                const draft = draftTier[id] ?? { min_qty: "1", unit_price: "" };
+                const draft = draftTier[id] ?? { min_qty: "100", unit_price: "" };
                 const active = isVariantActive(v);
                 return (
                   <Fragment key={id}>
                     <tr className="border-t border-border/50 hover:bg-muted/20">
                       <td className="p-2">
-                        {canManage ? (
-                          <input
-                            type="checkbox"
-                            checked={!!selected[id]}
-                            onChange={() =>
-                              setSelected((s) => {
-                                const n = { ...s };
-                                if (n[id]) delete n[id];
-                                else n[id] = true;
-                                return n;
-                              })
-                            }
-                          />
-                        ) : null}
-                      </td>
-                      <td className="p-2 font-mono text-xs" dir="ltr">
-                        {v.sku || "—"}
+                        <input
+                          type="checkbox"
+                          checked={!!selected[id]}
+                          onChange={() => setSelected((s) => ({ ...s, [id]: !s[id] }))}
+                        />
                       </td>
                       <td className="p-2">
-                        <div className="font-medium">{v.name_override || template.name || "—"}</div>
-                        {attrLabel(v) ? (
-                          <div className="text-xs text-muted-foreground">{attrLabel(v)}</div>
-                        ) : null}
+                        <button
+                          type="button"
+                          className="rounded p-1 hover:bg-muted"
+                          onClick={() => setExpanded((e) => ({ ...e, [id]: !open }))}
+                          aria-label="پله‌های تیراژ"
+                        >
+                          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+                        </button>
+                      </td>
+                      <td className="p-2 font-mono text-xs">{v.sku}</td>
+                      <td className="p-2">
+                        <div>{v.name_override || template.name}</div>
+                        {attrLabel(v) ? <div className="text-xs text-muted-foreground">{attrLabel(v)}</div> : null}
                       </td>
                       <td className="p-2">
                         <button
                           type="button"
                           disabled={!canManage || togglingId === id}
-                          className="inline-flex"
+                          className="disabled:opacity-60"
                           onClick={() => void toggleActive(v)}
+                          title={canManage ? "کلیک برای فعال/غیرفعال" : undefined}
                         >
                           {togglingId === id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                           ) : (
-                            <StatusChip status={active ? "active" : "inactive"} />
+                            <StatusChip status={active ? "active" : "inactive"} label={active ? "فعال" : "غیرفعال"} />
                           )}
                         </button>
                       </td>
                       <td className="p-2 tabular-nums">{toFaDigits(String(tiers.length))}</td>
-                      <td className="p-2 tabular-nums" dir="ltr">
-                        {base ? formatMoneyDisplay(base.unit_price) : "—"}
-                      </td>
-                      <td className="p-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 gap-1"
-                          onClick={() => setExpanded((e) => ({ ...e, [id]: !open }))}
-                        >
-                          {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
-                          پله‌ها
-                        </Button>
+                      <td className="p-2 tabular-nums font-medium">
+                        {base ? (
+                          <span>
+                            {formatMoneyDisplay(base.unit_price)}{" "}
+                            <span className="text-xs font-normal text-muted-foreground">{currencyLabel}</span>
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground font-normal">ثبت نشده</span>
+                        )}
                       </td>
                     </tr>
                     {open ? (
-                      <tr className="border-t border-border/30 bg-muted/10">
+                      <tr className="border-t border-border/30 bg-muted/15">
                         <td colSpan={7} className="p-3">
-                          <div className="space-y-2">
-                            {tiers.map((t) => (
-                              <div key={t.price_list_item_id} className="flex flex-wrap items-center gap-2 text-xs">
-                                <span className="text-muted-foreground">از</span>
-                                <span className="tabular-nums">{toFaDigits(String(t.min_qty))}</span>
-                                <span className="text-muted-foreground">→</span>
-                                <span className="tabular-nums font-medium" dir="ltr">
-                                  {formatMoneyDisplay(t.unit_price)} {currencyLabel}
-                                </span>
-                              </div>
-                            ))}
+                          <div className="space-y-3 max-w-xl">
+                            <p className="text-xs text-muted-foreground">
+                              پله تیراژ برای همین واحد — مبالغ به{" "}
+                              <span className="font-medium text-foreground">{currencyLabel}</span>.
+                            </p>
+                            <div className="rounded-lg border border-border/60 overflow-hidden">
+                              <table className="w-full text-xs">
+                                <thead className="bg-muted/50 text-muted-foreground">
+                                  <tr className="text-right">
+                                    <th className="p-2">از تعداد</th>
+                                    <th className="p-2">قیمت واحد ({currencyLabel})</th>
+                                    <th className="p-2 w-24" />
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {tiers.map((t) => (
+                                    <tr key={t.price_list_item_id} className="border-t border-border/40">
+                                      <td className="p-2 tabular-nums">{toFaDigits(String(Math.trunc(num(t.min_qty) || 0)))}</td>
+                                      <td className="p-2 tabular-nums">
+                                        {formatMoneyDisplay(t.unit_price)} {currencyLabel}
+                                      </td>
+                                      <td className="p-2 text-muted-foreground">ثبت‌شده</td>
+                                    </tr>
+                                  ))}
+                                  {!tiers.length ? (
+                                    <tr>
+                                      <td colSpan={3} className="p-2 text-muted-foreground">
+                                        هنوز پله‌ای نیست — معمولاً اول از تعداد ۱ شروع کنید.
+                                      </td>
+                                    </tr>
+                                  ) : null}
+                                </tbody>
+                              </table>
+                            </div>
                             {canManage ? (
-                              <div className="flex flex-wrap items-end gap-2 pt-1">
+                              <div className="flex flex-wrap items-end gap-2">
                                 <div className="space-y-1">
                                   <Label className="text-xs">از تعداد</Label>
                                   <Input
                                     className="h-8 w-24"
+                                    inputMode="numeric"
                                     value={draft.min_qty}
                                     onChange={(e) =>
                                       setDraftTier((d) => ({
@@ -843,10 +859,12 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs">قیمت ({currencyLabel})</Label>
+                                  <Label className="text-xs">قیمت واحد ({currencyLabel})</Label>
                                   <Input
-                                    className="h-8 w-36 text-left tabular-nums"
+                                    className="h-8 w-44 text-left tabular-nums"
                                     dir="ltr"
+                                    inputMode="decimal"
+                                    placeholder="1,250,000"
                                     value={draft.unit_price}
                                     onChange={(e) => {
                                       const parsed = parseMoneyInput(e.target.value);
@@ -873,13 +891,13 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                                 </div>
                                 <Button
                                   size="sm"
-                                  className="h-8"
+                                  className="h-8 gap-1"
                                   disabled={savingKey?.startsWith(id)}
                                   onClick={() => {
                                     const mq = parseQtyInput(draft.min_qty);
                                     const up = parseMoneyInput(draft.unit_price);
                                     if (!Number.isFinite(mq) || mq <= 0) {
-                                      toast.error("تعداد نامعتبر است.");
+                                      toast.error("از تعداد نامعتبر است.");
                                       return;
                                     }
                                     if (!Number.isFinite(up) || up < 0) {
@@ -890,11 +908,11 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                                   }}
                                 >
                                   {savingKey?.startsWith(id) ? (
-                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                   ) : (
                                     <Plus className="h-3.5 w-3.5" />
                                   )}
-                                  ذخیره پله
+                                  افزودن / به‌روزرسانی پله
                                 </Button>
                               </div>
                             ) : null}
@@ -910,27 +928,30 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
         </table>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          className="h-8 rounded-md border border-input bg-background px-2 text-sm"
-          value={pageSize}
-          onChange={(e) => setPageSize(Number(e.target.value))}
-        >
-          {PAGE_SIZE_OPTIONS.map((n) => (
-            <option key={n} value={n}>
-              {toFaDigits(String(n))} در صفحه
-            </option>
-          ))}
-        </select>
-        <Button size="sm" variant="outline" className="h-8" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-          قبلی
-        </Button>
-        <span className="text-xs text-muted-foreground">
-          صفحه {toFaDigits(String(safePage))} از {toFaDigits(String(pageCount))}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          {toFaDigits(String(filteredSorted.length))} واحد · صفحه {toFaDigits(String(safePage))} از{" "}
+          {toFaDigits(String(pageCount))}
         </span>
-        <Button size="sm" variant="outline" className="h-8" disabled={safePage >= pageCount} onClick={() => setPage((p) => Math.min(pageCount, p + 1))}>
-          بعدی
-        </Button>
+        <div className="flex items-center gap-2">
+          <select
+            className="h-8 rounded-md border border-input bg-background px-2"
+            value={pageSize}
+            onChange={(e) => setPageSize(Number(e.target.value))}
+          >
+            {PAGE_SIZE_OPTIONS.map((n) => (
+              <option key={n} value={n}>
+                {toFaDigits(String(n))} در صفحه
+              </option>
+            ))}
+          </select>
+          <Button size="sm" variant="outline" className="h-8" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+            قبلی
+          </Button>
+          <Button size="sm" variant="outline" className="h-8" disabled={safePage >= pageCount} onClick={() => setPage((p) => Math.min(pageCount, p + 1))}>
+            بعدی
+          </Button>
+        </div>
       </div>
     </div>
   );

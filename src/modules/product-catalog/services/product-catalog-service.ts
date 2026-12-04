@@ -95,23 +95,10 @@ function templateBody(payload: CreateProductTemplatePayload | UpdateProductTempl
   return body;
 }
 
-const categoriesCache: { at: number; rows: ProductCategoryDto[] } = { at: 0, rows: [] };
-const CATEGORIES_TTL_MS = 60_000;
-
 export const productCatalogService = {
-  async listCategories(force = false): Promise<ProductCategoryDto[]> {
-    if (
-      !force &&
-      categoriesCache.rows.length &&
-      Date.now() - categoriesCache.at < CATEGORIES_TTL_MS
-    ) {
-      return categoriesCache.rows;
-    }
+  async listCategories(): Promise<ProductCategoryDto[]> {
     const envelope = await apiGet(productCatalogPaths.categories);
-    const rows = asArray(unwrapData(envelope));
-    categoriesCache.at = Date.now();
-    categoriesCache.rows = rows;
-    return rows;
+    return asArray(unwrapData(envelope));
   },
 
   async createCategory(payload: { code: string; name: string }): Promise<ProductCategoryDto> {
@@ -134,13 +121,11 @@ export const productCatalogService = {
 
   async listVariants(
     productTemplateId?: string,
-    opts?: { onlyTrashed?: boolean; withAttributes?: boolean }
+    opts?: { onlyTrashed?: boolean }
   ): Promise<ProductVariantDto[]> {
     const params: Record<string, string | boolean> = {};
     if (productTemplateId) params.product_template_id = productTemplateId;
     if (opts?.onlyTrashed) params.only_trashed = true;
-    // Default true on backend; pricing tab should pass false to skip attribute payload
-    if (opts?.withAttributes === false) params.with_attributes = false;
     const envelope = await apiGet(productCatalogPaths.variants, {
       params: Object.keys(params).length ? params : undefined,
     });
