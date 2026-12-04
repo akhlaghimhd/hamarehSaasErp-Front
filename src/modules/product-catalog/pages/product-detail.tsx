@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
 import { VariantsPanel } from "../components/variants-panel";
@@ -197,6 +197,17 @@ export function ProductDetailPage() {
             {PRODUCT_KIND_OPTIONS.find((o) => o.value === form.kind)?.label}
           </p>
         </div>
+        {tab === "overview" && canUpdate ? (
+          <Button
+            disabled={saving || !dirty}
+            className="gap-1"
+            onClick={() => void onSaveOverview()}
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            ذخیره کلیات
+            {dirty ? <span className="ms-1 rounded-full bg-background/20 px-1.5 text-[10px]">*</span> : null}
+          </Button>
+        ) : null}
       </div>
 
       <div className="rounded-lg border border-border/60 bg-muted/30 px-4 py-2 text-xs text-muted-foreground">
@@ -242,9 +253,6 @@ export function ProductDetailPage() {
             categories={categories}
             onCategoriesChange={setCategories}
             code={template.code}
-            dirty={dirty}
-            saving={saving}
-            onSave={() => void onSaveOverview()}
           />
         ) : null}
         {tab === "attributes" ? (
