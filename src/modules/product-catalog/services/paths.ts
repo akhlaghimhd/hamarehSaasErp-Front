@@ -9,4 +9,11 @@ export const productCatalogPaths = {
   templateVariants: (templateId: string) =>
     `${PRODUCT_CATALOG_BASE}/templates/${templateId}/variants`,
   categories: `${PRODUCT_CATALOG_BASE}/categories`,
+  attributes: `${PRODUCT_CATALOG_BASE}/attributes`,
+  attributeValues: (attributeId: string) =>
+    `${PRODUCT_CATALOG_BASE}/attributes/${attributeId}/values`,
+  templateMatrix: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/attribute-matrix`,
+  generateVariants: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/generate-variants`,
 } as const;

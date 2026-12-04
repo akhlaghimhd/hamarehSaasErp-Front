@@ -26,6 +26,33 @@ function asArray<T>(data: T[] | { data?: T[] } | null | undefined): T[] {
   return [];
 }
 
+export type ProductAttributeDto = {
+  product_attribute_id: string;
+  code: string;
+  name: string;
+  display_type?: string;
+  values?: ProductAttributeValueDto[];
+};
+
+export type ProductAttributeValueDto = {
+  product_attribute_value_id: string;
+  product_attribute_id?: string;
+  code: string;
+  name: string;
+  color_hex?: string | null;
+  selected?: boolean;
+};
+
+export type TemplateMatrixLine = {
+  product_attribute_id: string;
+  code?: string;
+  name?: string;
+  display_type?: string;
+  sequence?: number;
+  selected_value_ids?: string[];
+  values?: ProductAttributeValueDto[];
+};
+
 function buildTemplateBody(payload: CreateProductTemplatePayload | UpdateProductTemplatePayload) {
   const body: Record<string, unknown> = {};
   if ("code" in payload && payload.code != null) body.code = String(payload.code).trim();
@@ -154,5 +181,47 @@ export const productCatalogService = {
 
   async deleteVariant(variantId: string): Promise<void> {
     await apiDelete(productCatalogPaths.variant(variantId));
+  },
+
+  async listAttributes(): Promise<ProductAttributeDto[]> {
+    const envelope = await apiGet(productCatalogPaths.attributes);
+    return asArray(unwrapData(envelope));
+  },
+
+  async createAttribute(payload: {
+    code: string;
+    name: string;
+    display_type?: string;
+  }): Promise<ProductAttributeDto> {
+    const envelope = await apiPost(productCatalogPaths.attributes, payload);
+    return unwrapData<ProductAttributeDto>(envelope);
+  },
+
+  async createAttributeValue(
+    attributeId: string,
+    payload: { code: string; name: string; color_hex?: string }
+  ): Promise<ProductAttributeValueDto> {
+    const envelope = await apiPost(productCatalogPaths.attributeValues(attributeId), payload);
+    return unwrapData<ProductAttributeValueDto>(envelope);
+  },
+
+  async getTemplateMatrix(templateId: string): Promise<TemplateMatrixLine[]> {
+    const envelope = await apiGet(productCatalogPaths.templateMatrix(templateId));
+    return asArray(unwrapData(envelope));
+  },
+
+  async setTemplateMatrix(
+    templateId: string,
+    attributes: { product_attribute_id: string; value_ids: string[] }[]
+  ): Promise<TemplateMatrixLine[]> {
+    const envelope = await apiPut(productCatalogPaths.templateMatrix(templateId), { attributes });
+    return asArray(unwrapData(envelope));
+  },
+
+  async generateVariants(
+    templateId: string
+  ): Promise<{ created: number; skipped: number; variants?: ProductVariantDto[] }> {
+    const envelope = await apiPost(productCatalogPaths.generateVariants(templateId), {});
+    return unwrapData(envelope);
   },
 };
