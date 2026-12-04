@@ -2,7 +2,6 @@ export type ProductCategoryDto = {
   product_category_id: string;
   code: string;
   name: string;
-  parent_category_id?: string | null;
   is_active?: boolean;
 };
 
@@ -12,22 +11,23 @@ export type ProductTemplateDto = {
   name: string;
   description?: string | null;
   product_category_id?: string | null;
-  lifecycle_status?: number;
+  product_kind?: string;
+  base_uom_code?: string;
   is_stockable?: boolean;
   is_purchasable?: boolean;
   is_sellable?: boolean;
-  is_saleable?: boolean;
   is_manufacturable?: boolean;
   is_service?: boolean;
   is_digital?: boolean;
   is_license?: boolean;
   is_subscription?: boolean;
   is_bundle?: boolean;
-  base_uom_code?: string | null;
+  lifecycle_status?: number;
   tax_category_code?: string | null;
   default_fulfillment_profile?: number | null;
+  is_active?: boolean;
   created_at?: string;
-  updated_at?: string;
+  category?: ProductCategoryDto | null;
   variants?: ProductVariantDto[];
 };
 
@@ -80,11 +80,12 @@ export type CreateProductVariantPayload = {
   name_override?: string;
   is_active?: boolean;
   is_stockable?: boolean | null;
+  valuation_method?: number | null;
   requires_batch?: boolean;
   requires_serial?: boolean;
   weight_net?: number | null;
   weight_gross?: number | null;
-  weight_uom_code?: string;
+  weight_uom_code?: string | null;
 };
 
 export type UpdateProductVariantPayload = Partial<CreateProductVariantPayload>;
@@ -118,5 +119,4 @@ export const FULFILLMENT_OPTIONS = [
   { value: 2, label: "خدمت" },
   { value: 3, label: "دیجیتال / لایسنس" },
   { value: 4, label: "اشتراک" },
-  { value: 5, label: "بسته ترکیبی" },
 ] as const;
