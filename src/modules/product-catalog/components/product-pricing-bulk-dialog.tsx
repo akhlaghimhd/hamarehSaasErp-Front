@@ -12,6 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/shared/components/ui/tooltip";
 import { toFaDigits } from "@/shared/lib/utils";
 
 export type BulkTierDraft = { min_qty: string; unit_price: string };
@@ -23,12 +29,10 @@ type Props = {
   listCode: string;
   currencyLabel: string;
   selectedCount: number;
-  filteredCount: number;
   bulkTiers: BulkTierDraft[];
   setBulkTiers: React.Dispatch<React.SetStateAction<BulkTierDraft[]>>;
   bulkApplying: boolean;
-  onApplySelected: () => void;
-  onApplyFiltered: () => void;
+  onApply: () => void;
   formatMoneyDisplay: (v: number | string | null | undefined) => string;
   parseMoneyInput: (raw: string) => number;
 };
@@ -40,30 +44,24 @@ export function ProductPricingBulkDialog({
   listCode,
   currencyLabel,
   selectedCount,
-  filteredCount,
   bulkTiers,
   setBulkTiers,
   bulkApplying,
-  onApplySelected,
-  onApplyFiltered,
+  onApply,
   formatMoneyDisplay,
   parseMoneyInput,
 }: Props) {
+  const canApply = selectedCount > 0;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>قیمت‌گذاری گروهی (پلکان)</DialogTitle>
           <DialogDescription>
-            شرکت: {companyLabel || "—"} · لیست: {listCode || "—"} · واحد: {currencyLabel}
-            <br />
-            انتخاب‌شده: {toFaDigits(String(selectedCount))} · فیلتر فعلی:{" "}
-            {toFaDigits(String(filteredCount))}
+            {companyLabel || "—"} · {listCode || "—"} · {currencyLabel}
           </DialogDescription>
         </DialogHeader>
-        <p className="text-xs text-muted-foreground">
-          پله‌ها را تعریف کنید، سپس روی ردیف‌های تیک‌خورده یا همهٔ فیلتر فعلی اعمال کنید.
-        </p>
         <div className="space-y-2">
           {bulkTiers.map((t, idx) => (
             <div key={idx} className="flex flex-wrap items-end gap-2">
@@ -143,19 +141,23 @@ export function ProductPricingBulkDialog({
           <Button type="button" variant="outline" disabled={bulkApplying} onClick={() => onOpenChange(false)}>
             انصراف
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={bulkApplying || filteredCount === 0}
-            onClick={onApplyFiltered}
-          >
-            {bulkApplying ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            همهٔ فیلتر ({toFaDigits(String(filteredCount))})
-          </Button>
-          <Button type="button" disabled={bulkApplying || selectedCount === 0} onClick={onApplySelected}>
-            {bulkApplying ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            انتخاب‌شده‌ها ({toFaDigits(String(selectedCount))})
-          </Button>
+          <TooltipProvider delayDuration={200}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button type="button" disabled={bulkApplying || !canApply} onClick={onApply}>
+                    {bulkApplying ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    اعمال ({toFaDigits(String(selectedCount))})
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">
+                {canApply
+                  ? "همین پله‌ها روی ردیف‌هایی که در جدول تیک زده‌اید ثبت می‌شود."
+                  : "اول در جدول، ردیف‌های موردنظر را تیک بزنید."}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </DialogFooter>
       </DialogContent>
     </Dialog>
