@@ -23,6 +23,10 @@ export type PriceListDto = {
   name: string;
   currency_code?: string;
   company_id?: string;
+  is_default?: boolean;
+  status?: number;
+  valid_from?: string | null;
+  valid_to?: string | null;
 };
 
 export const pricingService = {
@@ -38,19 +42,36 @@ export const pricingService = {
     code: string;
     name: string;
     currency_code: string;
+    is_default?: boolean;
+    valid_from?: string | null;
+    valid_to?: string | null;
   }) {
-    const envelope = await apiPost(pricingPaths.priceLists, payload);
+    const envelope = await apiPost(pricingPaths.priceLists, {
+      company_id: payload.company_id,
+      code: payload.code,
+      name: payload.name,
+      currency_code: payload.currency_code,
+      is_default: payload.is_default ?? false,
+      valid_from: payload.valid_from ?? undefined,
+      valid_to: payload.valid_to ?? undefined,
+    });
     return unwrapData<PriceListDto>(envelope);
   },
 
   async addItem(
     priceListId: string,
-    payload: { product_variant_id: string; unit_price: number; uom_code?: string }
+    payload: {
+      product_variant_id: string;
+      unit_price: number;
+      uom_code?: string;
+      min_qty?: number;
+    }
   ) {
     const envelope = await apiPost(pricingPaths.priceListItems(priceListId), {
       product_variant_id: payload.product_variant_id,
       unit_price: payload.unit_price,
       uom_code: payload.uom_code || "EA",
+      min_qty: payload.min_qty ?? 1,
     });
     return unwrapData(envelope);
   },
@@ -67,6 +88,13 @@ export const pricingService = {
       qty: payload.qty ?? 1,
       price_list_id: payload.price_list_id,
     });
-    return unwrapData<{ unit_price?: number; price?: number; found?: boolean }>(envelope);
+    return unwrapData<{
+      unit_price?: number;
+      price?: number;
+      found?: boolean;
+      currency_code?: string;
+      min_qty?: number;
+      price_list_code?: string;
+    }>(envelope);
   },
 };

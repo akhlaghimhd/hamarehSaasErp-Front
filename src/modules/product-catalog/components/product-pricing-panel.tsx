@@ -20,6 +20,7 @@ const PERM_MANAGE = "pricing.list.manage";
 
 type RowPrice = {
   input: string;
+  minQty: string;
   resolved: number | null;
   currency: string | null;
   saving: boolean;
@@ -31,6 +32,17 @@ function attrLabel(v: ProductVariantDto): string {
     .map((a) => a.value_name || a.value_code)
     .filter(Boolean);
   return parts.length ? parts.join(" · ") : "—";
+}
+
+function emptyRow(): RowPrice {
+  return {
+    input: "",
+    minQty: "1",
+    resolved: null,
+    currency: null,
+    saving: false,
+    status: "empty",
+  };
 }
 
 export function ProductPricingPanel({ template }: { template: ProductTemplateDto }) {
@@ -51,7 +63,10 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
   const [newListCode, setNewListCode] = useState("STD");
   const [newListName, setNewListName] = useState("لیست استاندارد");
   const [newListCurrency, setNewListCurrency] = useState("IRR");
+  const [newListDefault, setNewListDefault] = useState(true);
   const [creatingList, setCreatingList] = useState(false);
+  const [bulkPrice, setBulkPrice] = useState("");
+  const [bulkSaving, setBulkSaving] = useState(false);
 
   const [onlyActive, setOnlyActive] = useState(true);
   const [onlyMissing, setOnlyMissing] = useState(false);
@@ -67,6 +82,8 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     [companyOpts, companyId]
   );
 
+  const isSingleCompany = companyOpts.length <= 1;
+
   const loadVariantsAndCompanies = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -81,15 +98,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       setCompanyId((prev) => prev || opts[0]?.value || "");
 
       const init: Record<string, RowPrice> = {};
-      for (const v of vs) {
-        init[v.product_variant_id] = {
-          input: "",
-          resolved: null,
-          currency: null,
-          saving: false,
-          status: "empty",
-        };
-      }
+      for (const v of vs) init[v.product_variant_id] = emptyRow();
       setPrices(init);
     } catch (e) {
       setError(e instanceof Error ? e.message : "بارگذاری قیمت‌گذاری ناموفق بود.");
@@ -107,12 +116,12 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     setLoadingLists(true);
     try {
       const ls = await pricingService.list(cid);
-      // فقط لیست‌های همین شرکت (اگر API company_id برگرداند فیلتر اضافه)
       const scoped = ls.filter((l) => !l.company_id || l.company_id === cid);
       setLists(scoped);
       setPriceListId((prev) => {
         if (prev && scoped.some((l) => l.price_list_id === prev)) return prev;
-        return scoped[0]?.price_list_id ?? "";
+        const def = scoped.find((l) => l.is_default);
+        return def?.price_list_id ?? scoped[0]?.price_list_id ?? "";
       });
     } catch {
       setLists([]);
@@ -148,15 +157,15 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
           const unit = Number(r.unit_price ?? r.price ?? NaN);
           next[id] = {
             input: Number.isFinite(unit) ? String(unit) : next[id]?.input ?? "",
+            minQty: r.min_qty != null ? String(r.min_qty) : next[id]?.minQty ?? "1",
             resolved: Number.isFinite(unit) ? unit : null,
-            currency:
-              (r as { currency_code?: string }).currency_code ?? activeList?.currency_code ?? null,
+            currency: r.currency_code ?? activeList?.currency_code ?? null,
             saving: false,
             status: Number.isFinite(unit) ? "ok" : "missing",
           };
         } catch {
           next[id] = {
-            input: next[id]?.input ?? "",
+            ...(next[id] ?? emptyRow()),
             resolved: null,
             currency: activeList?.currency_code ?? null,
             saving: false,
@@ -190,10 +199,11 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
         code: newListCode.trim(),
         name: newListName.trim(),
         currency_code: newListCurrency.trim() || "IRR",
+        is_default: newListDefault,
       });
-      setLists((prev) => [...prev, list]);
+      await loadListsForCompany(companyId);
       setPriceListId(list.price_list_id);
-      toast.success(`لیست «${list.name}» برای ${companyLabel || "شرکت انتخاب‌شده"} ایجاد شد.`);
+      toast.success(`لیست «${list.name}» برای ${companyLabel || "شرکت"} ایجاد شد.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "ایجاد لیست ناموفق بود.");
     } finally {
@@ -214,18 +224,24 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       toast.error("این لیست متعلق به شرکت دیگری است.");
       return;
     }
-    const row = prices[variantId];
-    const amount = Number(row?.input);
+    const row = prices[variantId] ?? emptyRow();
+    const amount = Number(row.input);
+    const minQty = Number(row.minQty || 1);
     if (!Number.isFinite(amount) || amount < 0) {
       toast.error("قیمت معتبر وارد کنید.");
       return;
     }
-    setPrices((p) => ({ ...p, [variantId]: { ...p[variantId], saving: true } }));
+    if (!Number.isFinite(minQty) || minQty <= 0) {
+      toast.error("حداقل مقدار باید بزرگ‌تر از صفر باشد.");
+      return;
+    }
+    setPrices((p) => ({ ...p, [variantId]: { ...row, saving: true } }));
     try {
       await pricingService.addItem(priceListId, {
         product_variant_id: variantId,
         unit_price: amount,
         uom_code: template.base_uom_code || "EA",
+        min_qty: minQty,
       });
       setPrices((p) => ({
         ...p,
@@ -259,6 +275,61 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     });
   }, [variants, onlyActive, onlyMissing, skuQuery, prices]);
 
+  const applyBulk = async () => {
+    if (!canManage || !priceListId) return;
+    const amount = Number(bulkPrice);
+    if (!Number.isFinite(amount) || amount < 0) {
+      toast.error("قیمت گروهی معتبر نیست.");
+      return;
+    }
+    if (visibleVariants.length === 0) {
+      toast.error("ردیفی برای اعمال گروهی نیست.");
+      return;
+    }
+    setBulkSaving(true);
+    let ok = 0;
+    for (const v of visibleVariants) {
+      setPrices((p) => ({
+        ...p,
+        [v.product_variant_id]: {
+          ...(p[v.product_variant_id] ?? emptyRow()),
+          input: String(amount),
+        },
+      }));
+      try {
+        await pricingService.addItem(priceListId, {
+          product_variant_id: v.product_variant_id,
+          unit_price: amount,
+          uom_code: template.base_uom_code || "EA",
+          min_qty: Number(prices[v.product_variant_id]?.minQty || 1),
+        });
+        setPrices((p) => ({
+          ...p,
+          [v.product_variant_id]: {
+            ...(p[v.product_variant_id] ?? emptyRow()),
+            input: String(amount),
+            resolved: amount,
+            status: "ok",
+            currency: activeList?.currency_code ?? null,
+            saving: false,
+          },
+        }));
+        ok++;
+      } catch {
+        setPrices((p) => ({
+          ...p,
+          [v.product_variant_id]: {
+            ...(p[v.product_variant_id] ?? emptyRow()),
+            status: "error",
+            saving: false,
+          },
+        }));
+      }
+    }
+    setBulkSaving(false);
+    toast.success(`قیمت گروهی برای ${toFaDigits(String(ok))} واحد ذخیره شد.`);
+  };
+
   if (!canView) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -289,36 +360,36 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
 
   return (
     <div className="space-y-5">
-      {/* سه تصمیم روی UI */}
       <div className="space-y-2 rounded-xl border border-border/70 bg-card p-4 text-sm">
-        <p className="font-medium text-foreground">قواعد این تب (هلدینگ)</p>
+        <p className="font-medium text-foreground">پوشش این تب (موج فعلی)</p>
         <ul className="list-disc space-y-1.5 pe-5 text-muted-foreground">
           <li>
-            <span className="text-foreground">کاتالوگ و SKU</span> در سطح گروه (tenant) تعریف می‌شود —
-            اینجا فقط قیمت می‌گذارید، کالا را دوباره نمی‌سازید.
+            <span className="text-foreground">شرکت کوچک / تک‌شرکتی:</span> یک شرکت + یک لیست پیش‌فرض
+            کافی است؛ لازم نیست چند لیست بسازید.
           </li>
           <li>
-            <span className="text-foreground">قیمت</span> فقط داخل{" "}
-            <span className="text-foreground">لیست قیمت یک شرکت</span> ذخیره می‌شود. با عوض کردن شرکت،
-            لیست‌ها و قیمت‌ها عوض می‌شوند.
+            <span className="text-foreground">هلدینگ:</span> برای هر شرکت لیست جدا؛ قیمت شرکت A روی شرکت B
+            نمی‌نشیند.
           </li>
           <li>
-            <span className="text-foreground">نمایندگی / کانال</span> اینجا قیمت پایه نمی‌گذارد؛ مسیر
-            جدا (توافق کانال) دارد.
+            <span className="text-foreground">شعبه:</span> قیمت در سطح شرکت است (نه شعبه جدا در این موج).
+          </li>
+          <li>
+            <span className="text-foreground">نمایندگی:</span> این تب قیمت پایه شرکت است؛ قیمت کانال از توافق
+            Channel می‌آید (موج جدا).
           </li>
         </ul>
         <p className="text-xs text-muted-foreground">
           محصول: <span className="font-medium text-foreground">{template.name}</span>
           {companyLabel ? (
             <>
-              {" · "}شرکت قیمت‌گذار:{" "}
-              <span className="font-medium text-foreground">{companyLabel}</span>
+              {" · "}شرکت: <span className="font-medium text-foreground">{companyLabel}</span>
             </>
           ) : null}
+          {isSingleCompany ? " · حالت تک‌شرکتی" : null}
         </p>
       </div>
 
-      {/* انتخاب شرکت و لیست */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1.5">
           <Label>شرکت قیمت‌گذار</Label>
@@ -337,9 +408,6 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
               </option>
             ))}
           </select>
-          <p className="text-[11px] text-muted-foreground">
-            فقط شرکت‌هایی که در Scope شماست در این فهرست می‌آید.
-          </p>
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label>لیست قیمت همان شرکت</Label>
@@ -353,13 +421,11 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
             {lists.map((l) => (
               <option key={l.price_list_id} value={l.price_list_id}>
                 {l.code} — {l.name}
-                {l.currency_code ? ` (${l.currency_code})` : ""}
+                {l.is_default ? " (پیش‌فرض)" : ""}
+                {l.currency_code ? ` · ${l.currency_code}` : ""}
               </option>
             ))}
           </select>
-          <p className="text-[11px] text-muted-foreground">
-            قیمت‌هایی که ذخیره می‌کنید فقط به این لیست و این شرکت تعلق دارند.
-          </p>
         </div>
         <div className="flex items-end">
           <Button
@@ -371,70 +437,61 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
             onClick={() => void resolveAll()}
           >
             {resolving ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            بارگذاری قیمت‌های لیست
+            بارگذاری قیمت‌ها
           </Button>
         </div>
       </div>
 
-      {/* ایجاد لیست برای شرکت انتخاب‌شده */}
       {companyId && lists.length === 0 && !loadingLists ? (
         <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-muted/10 p-4">
           <p className="text-sm font-medium">این شرکت هنوز لیست قیمت ندارد</p>
           <p className="text-xs text-muted-foreground">
-            یک لیست برای <span className="font-medium text-foreground">{companyLabel}</span> بسازید.
-            شرکت‌های دیگر این لیست را مالک نیستند.
+            برای شرکت کوچک معمولاً یک لیست با کد STD کافی است.
           </p>
           {canManage ? (
-            <div className="grid gap-2 sm:grid-cols-4">
-              <Input
-                placeholder="کد (مثلاً STD)"
-                value={newListCode}
-                onChange={(e) => setNewListCode(e.target.value)}
-              />
-              <Input
-                placeholder="نام"
-                value={newListName}
-                onChange={(e) => setNewListName(e.target.value)}
-              />
+            <div className="grid gap-2 sm:grid-cols-5">
+              <Input placeholder="کد" value={newListCode} onChange={(e) => setNewListCode(e.target.value)} />
+              <Input placeholder="نام" value={newListName} onChange={(e) => setNewListName(e.target.value)} />
               <Input
                 placeholder="ارز"
                 value={newListCurrency}
                 onChange={(e) => setNewListCurrency(e.target.value)}
               />
-              <Button
-                type="button"
-                size="sm"
-                disabled={creatingList}
-                onClick={() => void onCreateList()}
-              >
-                {creatingList ? "…" : "ایجاد لیست برای این شرکت"}
+              <label className="flex items-center gap-1.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={newListDefault}
+                  onChange={(e) => setNewListDefault(e.target.checked)}
+                />
+                پیش‌فرض شرکت
+              </label>
+              <Button type="button" size="sm" disabled={creatingList} onClick={() => void onCreateList()}>
+                {creatingList ? "…" : "ایجاد لیست"}
               </Button>
             </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">مجوز ایجاد لیست را ندارید.</p>
-          )}
+          ) : null}
         </div>
       ) : null}
 
       {companyId && lists.length > 0 && canManage ? (
         <details className="rounded-lg border border-border/50 px-3 py-2 text-sm">
-          <summary className="cursor-pointer text-muted-foreground">لیست قیمت جدید برای همین شرکت</summary>
-          <div className="mt-3 grid gap-2 sm:grid-cols-4">
-            <Input
-              placeholder="کد"
-              value={newListCode}
-              onChange={(e) => setNewListCode(e.target.value)}
-            />
-            <Input
-              placeholder="نام"
-              value={newListName}
-              onChange={(e) => setNewListName(e.target.value)}
-            />
+          <summary className="cursor-pointer text-muted-foreground">لیست قیمت اضافه برای همین شرکت</summary>
+          <div className="mt-3 grid gap-2 sm:grid-cols-5">
+            <Input placeholder="کد" value={newListCode} onChange={(e) => setNewListCode(e.target.value)} />
+            <Input placeholder="نام" value={newListName} onChange={(e) => setNewListName(e.target.value)} />
             <Input
               placeholder="ارز"
               value={newListCurrency}
               onChange={(e) => setNewListCurrency(e.target.value)}
             />
+            <label className="flex items-center gap-1.5 text-xs">
+              <input
+                type="checkbox"
+                checked={newListDefault}
+                onChange={(e) => setNewListDefault(e.target.checked)}
+              />
+              پیش‌فرض
+            </label>
             <Button type="button" size="sm" disabled={creatingList} onClick={() => void onCreateList()}>
               {creatingList ? "…" : "ایجاد"}
             </Button>
@@ -442,59 +499,71 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
         </details>
       ) : null}
 
-      {/* فیلتر جدول SKU */}
       {variants.length === 0 ? (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">
           <p className="font-medium text-foreground">SKUای برای این محصول نیست.</p>
-          <p className="mt-1 text-muted-foreground">
-            ابتدا در تب «واحدهای فروش» واحد بسازید؛ بعد اینجا فقط برای شرکت و لیست انتخاب‌شده قیمت
-            بگذارید.
-          </p>
+          <p className="mt-1 text-muted-foreground">ابتدا در تب واحدهای فروش واحد بسازید.</p>
         </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative min-w-[180px] flex-1">
               <Search className="pointer-events-none absolute start-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="h-8 ps-8"
-                placeholder="جستجوی SKU یا ویژگی…"
+                placeholder="جستجوی SKU…"
                 value={skuQuery}
                 onChange={(e) => setSkuQuery(e.target.value)}
               />
             </div>
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                className="rounded border-input"
-                checked={onlyActive}
-                onChange={(e) => setOnlyActive(e.target.checked)}
-              />
+              <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
               فقط فعال
             </label>
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <input
                 type="checkbox"
-                className="rounded border-input"
                 checked={onlyMissing}
                 onChange={(e) => setOnlyMissing(e.target.checked)}
               />
-              فقط بدون قیمت در این لیست
+              فقط بدون قیمت
             </label>
+            {canManage && priceListId ? (
+              <div className="flex items-center gap-1">
+                <Input
+                  type="number"
+                  className="h-8 w-28"
+                  placeholder="قیمت گروهی"
+                  value={bulkPrice}
+                  onChange={(e) => setBulkPrice(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="h-8"
+                  disabled={bulkSaving}
+                  onClick={() => void applyBulk()}
+                >
+                  {bulkSaving ? "…" : "اعمال روی ردیف‌های可见"}
+                </Button>
+              </div>
+            ) : null}
             <span className="text-xs text-muted-foreground">
-              نمایش {toFaDigits(String(visibleVariants.length))} از {toFaDigits(String(variants.length))}
+              {toFaDigits(String(visibleVariants.length))} / {toFaDigits(String(variants.length))}
             </span>
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-border/70">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="w-full min-w-[780px] text-sm">
               <thead className="bg-muted/40 text-muted-foreground">
                 <tr className="text-right">
                   <th className="px-3 py-2.5 font-medium">SKU</th>
                   <th className="px-3 py-2.5 font-medium">نام</th>
                   <th className="px-3 py-2.5 font-medium">ویژگی‌ها</th>
-                  <th className="px-3 py-2.5 font-medium">وضعیت واحد</th>
-                  <th className="px-3 py-2.5 font-medium">قیمت در این لیست</th>
+                  <th className="px-3 py-2.5 font-medium">وضعیت</th>
+                  <th className="px-3 py-2.5 font-medium">در لیست</th>
+                  <th className="px-3 py-2.5 font-medium">از مقدار</th>
                   <th className="px-3 py-2.5 font-medium">قیمت واحد</th>
                   <th className="px-3 py-2.5 font-medium">عملیات</th>
                 </tr>
@@ -502,19 +571,13 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
               <tbody>
                 {visibleVariants.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
+                    <td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">
                       با فیلتر فعلی ردیفی نیست.
                     </td>
                   </tr>
                 ) : (
                   visibleVariants.map((v) => {
-                    const row = prices[v.product_variant_id] ?? {
-                      input: "",
-                      resolved: null,
-                      currency: null,
-                      saving: false,
-                      status: "empty" as const,
-                    };
+                    const row = prices[v.product_variant_id] ?? emptyRow();
                     const inactive = v.is_active === false;
                     return (
                       <tr
@@ -536,9 +599,9 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                         </td>
                         <td className="px-3 py-2">
                           {row.status === "ok" ? (
-                            <StatusChip tone="success">ثبت در لیست</StatusChip>
+                            <StatusChip tone="success">ثبت</StatusChip>
                           ) : row.status === "missing" ? (
-                            <StatusChip tone="warning">بدون قیمت</StatusChip>
+                            <StatusChip tone="warning">خالی</StatusChip>
                           ) : row.status === "error" ? (
                             <StatusChip tone="danger">خطا</StatusChip>
                           ) : (
@@ -546,13 +609,29 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                           )}
                         </td>
                         <td className="px-3 py-2">
-                          <div className="flex max-w-[160px] items-center gap-1">
+                          <Input
+                            type="number"
+                            min={0.0001}
+                            step="any"
+                            className="h-8 w-20"
+                            disabled={!canManage || !priceListId}
+                            value={row.minQty}
+                            onChange={(e) =>
+                              setPrices((p) => ({
+                                ...p,
+                                [v.product_variant_id]: { ...row, minQty: e.target.value },
+                              }))
+                            }
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex max-w-[150px] items-center gap-1">
                             <Input
                               type="number"
                               min={0}
                               step="any"
                               className="h-8"
-                              disabled={!canManage || !priceListId || !companyId}
+                              disabled={!canManage || !priceListId}
                               value={row.input}
                               onChange={(e) =>
                                 setPrices((p) => ({
@@ -572,7 +651,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                             size="sm"
                             variant="secondary"
                             className="h-8 gap-1"
-                            disabled={!canManage || row.saving || !priceListId || !companyId}
+                            disabled={!canManage || row.saving || !priceListId}
                             onClick={() => void saveRow(v.product_variant_id)}
                           >
                             {row.saving ? (
@@ -580,7 +659,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                             ) : (
                               <Save className="h-3.5 w-3.5" />
                             )}
-                            ذخیره در لیست
+                            ذخیره
                           </Button>
                         </td>
                       </tr>
@@ -592,12 +671,13 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
           </div>
 
           <p className="text-xs text-muted-foreground">
-            لازم نیست برای همه ردیف‌ها قیمت بگذارید — فقط SKUهایی که این شرکت می‌فروشد.
+            «از مقدار» برای پله قیمت عمده است (مثلاً از ۱۰ عدد به بالا). برای خرده همان ۱ بگذارید.
             {activeList ? (
               <>
-                {" "}لیست فعال:{" "}
+                {" "}لیست:{" "}
                 <span className="font-medium text-foreground">
-                  {activeList.code} — {activeList.name}
+                  {activeList.code}
+                  {activeList.is_default ? " · پیش‌فرض" : ""}
                 </span>
               </>
             ) : null}
