@@ -671,12 +671,10 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
         listCode={activeList?.code ?? ""}
         currencyLabel={currencyLabel}
         selectedCount={selectedIds.length}
-        filteredCount={filteredSorted.length}
         bulkTiers={bulkTiers}
         setBulkTiers={setBulkTiers}
         bulkApplying={bulkApplying}
-        onApplySelected={() => void applyBulkTiers("selected")}
-        onApplyFiltered={() => void applyBulkTiers("filtered")}
+        onApply={() => void applyBulkTiers("selected")}
         formatMoneyDisplay={formatMoneyDisplay}
         parseMoneyInput={parseMoneyInput}
       />
@@ -684,12 +682,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[160px]">
           <Search className="absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="h-8 pr-8 text-sm"
-            placeholder="جستجوی کد واحد یا نام…"
-            value={skuQuery}
-            onChange={(e) => setSkuQuery(e.target.value)}
-          />
+          <Input className="h-8 pr-8 text-sm" placeholder="جستجوی کد واحد یا نام…" value={skuQuery} onChange={(e) => setSkuQuery(e.target.value)} />
         </div>
         <label className="flex items-center gap-1.5 text-xs">
           <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
@@ -783,9 +776,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                       <td className="p-2 font-mono text-xs">{v.sku}</td>
                       <td className="p-2">
                         <div>{v.name_override || template.name}</div>
-                        {attrLabel(v) ? (
-                          <div className="text-xs text-muted-foreground">{attrLabel(v)}</div>
-                        ) : null}
+                        {attrLabel(v) ? <div className="text-xs text-muted-foreground">{attrLabel(v)}</div> : null}
                       </td>
                       <td className="p-2">
                         <button
@@ -798,10 +789,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                           {togglingId === id ? (
                             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                           ) : (
-                            <StatusChip
-                              status={active ? "active" : "inactive"}
-                              label={active ? "فعال" : "غیرفعال"}
-                            />
+                            <StatusChip status={active ? "active" : "inactive"} label={active ? "فعال" : "غیرفعال"} />
                           )}
                         </button>
                       </td>
@@ -837,9 +825,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                                 <tbody>
                                   {tiers.map((t) => (
                                     <tr key={t.price_list_item_id} className="border-t border-border/40">
-                                      <td className="p-2 tabular-nums">
-                                        {toFaDigits(String(Math.trunc(num(t.min_qty) || 0)))}
-                                      </td>
+                                      <td className="p-2 tabular-nums">{toFaDigits(String(Math.trunc(num(t.min_qty) || 0)))}</td>
                                       <td className="p-2 tabular-nums">
                                         {formatMoneyDisplay(t.unit_price)} {currencyLabel}
                                       </td>
