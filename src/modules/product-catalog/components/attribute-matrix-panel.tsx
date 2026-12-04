@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownAZ, ArrowUpAZ, Hash, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import {
+  ArrowDownAZ,
+  ArrowUpAZ,
+  Hash,
+  Loader2,
+  Plus,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   productCatalogService,
@@ -10,6 +18,7 @@ import {
 } from "../services/product-catalog-service";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
+import { Switch } from "@/shared/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -18,13 +27,13 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/shared/components/ui/table";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/components/ui/dialog";
 import { cn, toFaDigits } from "@/shared/lib/utils";
 
 type Props = {
@@ -34,10 +43,18 @@ type Props = {
 
 type SortMode = "newest" | "name_asc" | "name_desc" | "values";
 
+type PendingDelete =
+  | { kind: "attr"; id: string; name: string }
+  | { kind: "value"; attrId: string; valueId: string; name: string }
+  | null;
+
 function codeFromName(name: string): string {
   const t = name.trim();
   if (!t) return "";
-  const ascii = t.replace(/[^\w\u0600-\u06FF\s-]/g, "").replace(/\s+/g, "_").slice(0, 32);
+  const ascii = t
+    .replace(/[^\w\u0600-\u06FF\s-]/g, "")
+    .replace(/\s+/g, "_")
+    .slice(0, 32);
   return ascii || `A_${Date.now().toString(36)}`;
 }
 
@@ -52,23 +69,30 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [savingMatrix, setSavingMatrix] = useState(false);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [draftByAttr, setDraftByAttr] = useState<Record<string, string>>({});
   const [newAttrName, setNewAttrName] = useState("");
   const [creatingAttr, setCreatingAttr] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [localOrder, setLocalOrder] = useState<string[]>([]);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [attrs, mx] = await Promise.all([
         productCatalogService.listAttributes(),
-        productCatalogService.getTemplateMatrix(templateId).catch(() => [] as TemplateMatrixLine[]),
+        productCatalogService
+          .getTemplateMatrix(templateId)
+          .catch(() => [] as TemplateMatrixLine[]),
       ]);
       setCatalog(attrs);
       const sel: Record<string, string[]> = {};
-      for (const line of mx) sel[line.product_attribute_id] = line.selected_value_ids ?? [];
+      for (const line of mx) {
+        sel[line.product_attribute_id] = line.selected_value_ids ?? [];
+      }
       setSelected(sel);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "بارگذاری ویژگی‌ها ناموفق بود.");
@@ -80,6 +104,28 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const persistMatrix = useCallback(
+    async (next: Record<string, string[]>, silent = false) => {
+      const attributes = Object.entries(next)
+        .filter(([, ids]) => ids.length > 0)
+        .map(([product_attribute_id, value_ids]) => ({
+          product_attribute_id,
+          value_ids,
+        }));
+      setSavingMatrix(true);
+      try {
+        await productCatalogService.setTemplateMatrix(templateId, attributes);
+        if (!silent) toast.success("ماتریس ویژگی ذخیره شد.");
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "ذخیره ماتریس ناموفق بود.");
+        throw e;
+      } finally {
+        setSavingMatrix(false);
+      }
+    },
+    [templateId]
+  );
 
   const onProductRows = useMemo(() => {
     let rows = catalog.filter((a) => a.product_attribute_id in selected);
@@ -110,36 +156,51 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
   );
 
   const comboCount = useMemo(() => {
-    const sizes = Object.values(selected).map((ids) => ids.length).filter((n) => n > 0);
+    const sizes = Object.values(selected)
+      .map((ids) => ids.length)
+      .filter((n) => n > 0);
     if (sizes.length === 0) return 0;
     return sizes.reduce((a, b) => a * b, 1);
   }, [selected]);
 
-  const enableAttr = (attr: ProductAttributeDto) => {
+  const enableAttr = async (attr: ProductAttributeDto) => {
     const id = attr.product_attribute_id;
-    setSelected((prev) => {
-      if (id in prev) return prev;
-      const all = (attr.values ?? []).map((v) => v.product_attribute_value_id);
-      return { ...prev, [id]: all };
-    });
+    if (id in selected) return;
+    const all = (attr.values ?? []).map((v) => v.product_attribute_value_id);
+    const next = { ...selected, [id]: all };
+    setSelected(next);
+    try {
+      await persistMatrix(next, true);
+      toast.success(`«${attr.name}» به این محصول اضافه شد.`);
+    } catch {
+      setSelected(selected);
+    }
   };
 
-  const removeFromProduct = (attrId: string) => {
-    setSelected((prev) => {
-      const next = { ...prev };
-      delete next[attrId];
-      return next;
-    });
+  const disableAttrOnProduct = async (attrId: string, name: string) => {
+    const next = { ...selected };
+    delete next[attrId];
+    setSelected(next);
+    try {
+      await persistMatrix(next, true);
+      toast.success(`«${name}» از این محصول برداشته شد.`);
+    } catch {
+      await load();
+    }
   };
 
-  const toggleValue = (attrId: string, valueId: string) => {
-    setSelected((prev) => {
-      if (!(attrId in prev)) return { ...prev, [attrId]: [valueId] };
-      const set = new Set(prev[attrId]);
-      if (set.has(valueId)) set.delete(valueId);
-      else set.add(valueId);
-      return { ...prev, [attrId]: Array.from(set) };
-    });
+  const toggleValue = async (attrId: string, valueId: string) => {
+    if (!(attrId in selected)) return;
+    const set = new Set(selected[attrId]);
+    if (set.has(valueId)) set.delete(valueId);
+    else set.add(valueId);
+    const next = { ...selected, [attrId]: Array.from(set) };
+    setSelected(next);
+    try {
+      await persistMatrix(next, true);
+    } catch {
+      await load();
+    }
   };
 
   const createAttr = async () => {
@@ -157,13 +218,17 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
       setNewAttrName("");
       const attrs = await productCatalogService.listAttributes();
       setCatalog(attrs);
-      const id = created.product_attribute_id || attrs.find((a) => a.name === name)?.product_attribute_id;
+      const id =
+        created.product_attribute_id ||
+        attrs.find((a) => a.name === name)?.product_attribute_id;
       if (id) {
-        setSelected((prev) => ({ ...prev, [id]: prev[id] ?? [] }));
+        const next = { ...selected, [id]: selected[id] ?? [] };
+        setSelected(next);
         setLocalOrder((o) => [id, ...o.filter((x) => x !== id)]);
         setSortMode("newest");
+        await persistMatrix(next, true);
       }
-      toast.success(`«${name}» ساخته شد.`);
+      toast.success(`«${name}» ساخته و به محصول وصل شد.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "ایجاد ویژگی ناموفق بود.");
     } finally {
@@ -189,11 +254,15 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
       const attr = attrs.find((a) => a.product_attribute_id === attrId);
       const found = attr?.values?.find((v) => v.name === name);
       if (found) {
-        setSelected((prev) => {
-          const base = prev[attrId] ?? [];
-          if (base.includes(found.product_attribute_value_id)) return prev;
-          return { ...prev, [attrId]: [...base, found.product_attribute_value_id] };
-        });
+        const base = selected[attrId] ?? [];
+        if (!base.includes(found.product_attribute_value_id)) {
+          const next = {
+            ...selected,
+            [attrId]: [...base, found.product_attribute_value_id],
+          };
+          setSelected(next);
+          await persistMatrix(next, true);
+        }
       }
       toast.success(`«${name}» اضافه شد.`);
     } catch (e) {
@@ -203,61 +272,62 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
     }
   };
 
-  const deleteAttr = async (attrId: string, name: string) => {
-    if (!window.confirm(`ویژگی «${name}» حذف شود؟`)) return;
-    setBusyKey(`del-a-${attrId}`);
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
     try {
-      await productCatalogService.deleteAttribute(attrId);
-      setSelected((prev) => {
-        const next = { ...prev };
-        delete next[attrId];
-        return next;
-      });
-      setLocalOrder((o) => o.filter((x) => x !== attrId));
-      setCatalog((c) => c.filter((a) => a.product_attribute_id !== attrId));
-      toast.success("ویژگی حذف شد.");
+      if (pendingDelete.kind === "attr") {
+        await productCatalogService.deleteAttribute(pendingDelete.id);
+        const next = { ...selected };
+        delete next[pendingDelete.id];
+        setSelected(next);
+        setLocalOrder((o) => o.filter((x) => x !== pendingDelete.id));
+        setCatalog((c) => c.filter((a) => a.product_attribute_id !== pendingDelete.id));
+        await persistMatrix(next, true);
+        toast.success("ویژگی حذف شد.");
+      } else {
+        await productCatalogService.deleteAttributeValue(
+          pendingDelete.attrId,
+          pendingDelete.valueId
+        );
+        const next = {
+          ...selected,
+          [pendingDelete.attrId]: (selected[pendingDelete.attrId] ?? []).filter(
+            (id) => id !== pendingDelete.valueId
+          ),
+        };
+        setSelected(next);
+        setCatalog((c) =>
+          c.map((a) =>
+            a.product_attribute_id !== pendingDelete.attrId
+              ? a
+              : {
+                  ...a,
+                  values: (a.values ?? []).filter(
+                    (v) => v.product_attribute_value_id !== pendingDelete.valueId
+                  ),
+                }
+          )
+        );
+        await persistMatrix(next, true);
+        toast.success("مقدار حذف شد.");
+      }
+      setPendingDelete(null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "حذف مجاز نیست.");
     } finally {
-      setBusyKey(null);
-    }
-  };
-
-  const deleteValue = async (attrId: string, valueId: string, name: string) => {
-    if (!window.confirm(`مقدار «${name}» حذف شود؟`)) return;
-    setBusyKey(`del-v-${valueId}`);
-    try {
-      await productCatalogService.deleteAttributeValue(attrId, valueId);
-      setSelected((prev) => ({
-        ...prev,
-        [attrId]: (prev[attrId] ?? []).filter((id) => id !== valueId),
-      }));
-      setCatalog((c) =>
-        c.map((a) =>
-          a.product_attribute_id !== attrId
-            ? a
-            : { ...a, values: (a.values ?? []).filter((v) => v.product_attribute_value_id !== valueId) }
-        )
-      );
-      toast.success("مقدار حذف شد.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "حذف مجاز نیست.");
-    } finally {
-      setBusyKey(null);
+      setDeleting(false);
     }
   };
 
   const generate = async () => {
-    const attributes = Object.entries(selected)
-      .filter(([, ids]) => ids.length > 0)
-      .map(([product_attribute_id, value_ids]) => ({ product_attribute_id, value_ids }));
-    if (attributes.length === 0) {
+    if (comboCount === 0) {
       toast.error("حداقل یک مقدار را روشن کنید.");
       return;
     }
     setGenerating(true);
     try {
-      await productCatalogService.setTemplateMatrix(templateId, attributes);
+      await persistMatrix(selected, true);
       const res = await productCatalogService.generateVariants(templateId);
       toast.success(
         `${toFaDigits(String(res.created))} واحد ساخته شد` +
@@ -281,110 +351,231 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/20 p-3">
-        <Input
-          className="h-9 min-w-[160px] max-w-xs flex-1"
-          placeholder="نام ویژگی جدید"
-          value={newAttrName}
-          onChange={(e) => setNewAttrName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void createAttr();
-            }
-          }}
-        />
-        <Button type="button" size="sm" disabled={creatingAttr} onClick={() => void createAttr()}>
-          {creatingAttr ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Plus className="ml-1 h-4 w-4" />ویژگی جدید</>)}
-        </Button>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-border/70 bg-card px-2 py-1.5 shadow-sm">
+          <Input
+            className="h-9 border-0 bg-transparent shadow-none focus-visible:ring-0"
+            placeholder="نام ویژگی جدید…"
+            value={newAttrName}
+            onChange={(e) => setNewAttrName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void createAttr();
+              }
+            }}
+          />
+          <Button type="button" size="sm" className="shrink-0" disabled={creatingAttr} onClick={() => void createAttr()}>
+            {creatingAttr ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Plus className="ml-1 h-4 w-4" />افزودن</>)}
+          </Button>
+        </div>
+
         {unused.length > 0 ? (
-          <Select onValueChange={(id) => {
-            const attr = catalog.find((a) => a.product_attribute_id === id);
-            if (attr) enableAttr(attr);
-          }}>
-            <SelectTrigger className="h-9 w-[160px] text-xs">
-              <SelectValue placeholder="افزودن موجود…" />
+          <Select
+            onValueChange={(id) => {
+              const attr = catalog.find((a) => a.product_attribute_id === id);
+              if (attr) void enableAttr(attr);
+            }}
+          >
+            <SelectTrigger className="h-10 w-[150px] rounded-xl text-xs">
+              <SelectValue placeholder="از موجود…" />
             </SelectTrigger>
             <SelectContent>
               {unused.map((a) => (
-                <SelectItem key={a.product_attribute_id} value={a.product_attribute_id}>{a.name}</SelectItem>
+                <SelectItem key={a.product_attribute_id} value={a.product_attribute_id}>
+                  {a.name}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
         ) : null}
-        <div className="mr-auto flex items-center gap-1">
-          <Button type="button" size="sm" variant={sortMode === "newest" ? "secondary" : "ghost"} className="h-8 px-2 text-xs" onClick={() => setSortMode("newest")}>جدیدترین</Button>
-          <Button type="button" size="icon" variant={sortMode === "name_asc" ? "secondary" : "ghost"} className="h-8 w-8" title="نام صعودی" onClick={() => setSortMode("name_asc")}><ArrowDownAZ className="h-3.5 w-3.5" /></Button>
-          <Button type="button" size="icon" variant={sortMode === "name_desc" ? "secondary" : "ghost"} className="h-8 w-8" title="نام نزولی" onClick={() => setSortMode("name_desc")}><ArrowUpAZ className="h-3.5 w-3.5" /></Button>
-          <Button type="button" size="icon" variant={sortMode === "values" ? "secondary" : "ghost"} className="h-8 w-8" title="تعداد مقدار" onClick={() => setSortMode("values")}><Hash className="h-3.5 w-3.5" /></Button>
+
+        <div className="flex items-center gap-0.5 rounded-xl border border-border/60 bg-muted/30 p-0.5">
+          <Button type="button" size="sm" variant={sortMode === "newest" ? "secondary" : "ghost"} className="h-8 px-2.5 text-xs" onClick={() => setSortMode("newest")}>جدید</Button>
+          <Button type="button" size="icon" variant={sortMode === "name_asc" ? "secondary" : "ghost"} className="h-8 w-8" onClick={() => setSortMode("name_asc")}><ArrowDownAZ className="h-3.5 w-3.5" /></Button>
+          <Button type="button" size="icon" variant={sortMode === "name_desc" ? "secondary" : "ghost"} className="h-8 w-8" onClick={() => setSortMode("name_desc")}><ArrowUpAZ className="h-3.5 w-3.5" /></Button>
+          <Button type="button" size="icon" variant={sortMode === "values" ? "secondary" : "ghost"} className="h-8 w-8" onClick={() => setSortMode("values")}><Hash className="h-3.5 w-3.5" /></Button>
         </div>
+
+        {(savingMatrix || generating) && (
+          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        )}
       </div>
 
       {onProductRows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">ویژگی‌ای روی این محصول نیست — از بالا بسازید یا «افزودن موجود».</p>
+        <div className="rounded-2xl border border-dashed border-border/80 bg-muted/15 px-4 py-10 text-center">
+          <p className="text-sm text-muted-foreground">هنوز ویژگی‌ای به این محصول وصل نیست.</p>
+          <p className="mt-1 text-xs text-muted-foreground">بالا یک ویژگی بسازید یا از «از موجود» انتخاب کنید.</p>
+        </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border/70">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[130px] text-right">ویژگی</TableHead>
-                <TableHead className="text-right">مقادیر</TableHead>
-                <TableHead className="w-[180px] text-right">مقدار جدید</TableHead>
-                <TableHead className="w-[72px] text-center">حذف</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {onProductRows.map((attr) => {
-                const id = attr.product_attribute_id;
-                const chosen = new Set(selected[id] ?? []);
-                const vals = attr.values ?? [];
-                return (
-                  <TableRow key={id}>
-                    <TableCell className="align-middle font-medium">
-                      <div className="flex flex-col gap-0.5">
-                        <span>{attr.name}</span>
-                        <button type="button" className="w-fit text-[10px] text-muted-foreground hover:text-foreground" onClick={() => removeFromProduct(id)}>برداشتن از محصول</button>
+        <div className="space-y-3">
+          {onProductRows.map((attr) => {
+            const id = attr.product_attribute_id;
+            const chosen = new Set(selected[id] ?? []);
+            const vals = attr.values ?? [];
+            const activeCount = chosen.size;
+
+            return (
+              <section
+                key={id}
+                className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm transition-shadow hover:shadow-md"
+              >
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-sm font-semibold text-foreground">{attr.name}</h4>
+                    <p className="text-[11px] text-muted-foreground">
+                      {activeCount > 0
+                        ? `${toFaDigits(String(activeCount))} مقدار برای SKU`
+                        : "هیچ مقداری انتخاب نشده"}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                      <span>روی این محصول</span>
+                      <Switch
+                        checked
+                        disabled={savingMatrix}
+                        onCheckedChange={(on) => {
+                          if (!on) void disableAttrOnProduct(id, attr.name);
+                        }}
+                      />
+                    </label>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      title="حذف دائمی ویژگی"
+                      onClick={() => setPendingDelete({ kind: "attr", id, name: attr.name })}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {vals.map((v) => {
+                    const active = chosen.has(v.product_attribute_value_id);
+                    return (
+                      <div key={v.product_attribute_value_id} className="group relative">
+                        <button
+                          type="button"
+                          onClick={() => void toggleValue(id, v.product_attribute_value_id)}
+                          className={cn(
+                            "rounded-full border px-3 py-1.5 text-xs font-medium transition-all",
+                            active
+                              ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                              : "border-border/80 bg-muted/40 text-muted-foreground hover:border-primary/40 hover:bg-muted"
+                          )}
+                        >
+                          {v.name}
+                        </button>
+                        <button
+                          type="button"
+                          className="absolute -left-1 -top-1 hidden h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm group-hover:flex hover:text-destructive"
+                          title="حذف مقدار"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPendingDelete({
+                              kind: "value",
+                              attrId: id,
+                              valueId: v.product_attribute_value_id,
+                              name: v.name,
+                            });
+                          }}
+                        >
+                          <Trash2 className="h-2.5 w-2.5" />
+                        </button>
                       </div>
-                    </TableCell>
-                    <TableCell className="align-middle">
-                      {vals.length === 0 ? (
-                        <span className="text-xs text-muted-foreground">—</span>
+                    );
+                  })}
+
+                  <div className="flex items-center gap-1 rounded-full border border-dashed border-border/70 bg-muted/20 px-2 py-0.5">
+                    <Input
+                      className="h-7 w-24 border-0 bg-transparent px-1 text-xs shadow-none focus-visible:ring-0"
+                      placeholder="مقدار…"
+                      value={draftByAttr[id] ?? ""}
+                      onChange={(e) => setDraftByAttr((d) => ({ ...d, [id]: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void addValue(id);
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7"
+                      disabled={busyKey === `v-${id}`}
+                      onClick={() => void addValue(id)}
+                    >
+                      {busyKey === `v-${id}` ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
                       ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {vals.map((v) => {
-                            const active = chosen.has(v.product_attribute_value_id);
-                            return (
-                              <span key={v.product_attribute_value_id} className="inline-flex items-center gap-0.5">
-                                <button type="button" onClick={() => toggleValue(id, v.product_attribute_value_id)} className={cn("rounded-md border px-2 py-0.5 text-xs transition-colors", active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground hover:border-primary/50")}>{v.name}</button>
-                                <button type="button" className="rounded p-0.5 text-muted-foreground hover:text-destructive" title="حذف مقدار" disabled={busyKey === `del-v-${v.product_attribute_value_id}`} onClick={() => void deleteValue(id, v.product_attribute_value_id, v.name)}><Trash2 className="h-3 w-3" /></button>
-                              </span>
-                            );
-                          })}
-                        </div>
+                        <Plus className="h-3.5 w-3.5" />
                       )}
-                    </TableCell>
-                    <TableCell className="align-middle">
-                      <div className="flex items-center gap-1">
-                        <Input className="h-8 text-xs" placeholder="مقدار" value={draftByAttr[id] ?? ""} onChange={(e) => setDraftByAttr((d) => ({ ...d, [id]: e.target.value }))} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addValue(id); } }} />
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0" disabled={busyKey === `v-${id}`} onClick={() => void addValue(id)}>{busyKey === `v-${id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}</Button>
-                      </div>
-                    </TableCell>
-                    <TableCell className="align-middle text-center">
-                      <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" disabled={busyKey === `del-a-${id}`} onClick={() => void deleteAttr(id, attr.name)}>{busyKey === `del-a-${id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}</Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
 
-      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-background/95 py-3 backdrop-blur">
-        <p className="text-xs text-muted-foreground">{comboCount > 0 ? `${toFaDigits(String(comboCount))} ترکیب از مقادیر روشن` : "مقادیر را روشن کنید."}</p>
-        <Button type="button" size="sm" className="gap-1" disabled={generating || comboCount === 0} onClick={() => void generate()}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}تولید واحدهای فروش{comboCount > 0 ? ` (${toFaDigits(String(comboCount))})` : ""}</Button>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/20 px-4 py-3">
+        <p className="text-xs text-muted-foreground">
+          {comboCount > 0
+            ? `${toFaDigits(String(comboCount))} ترکیب از مقادیر روشن آماده تولید است.`
+            : "مقادیر را با کلیک روشن کنید تا SKU ساخته شود."}
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          className="gap-1.5"
+          disabled={generating || comboCount === 0}
+          onClick={() => void generate()}
+        >
+          {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          تولید واحدهای فروش
+          {comboCount > 0 ? ` (${toFaDigits(String(comboCount))})` : ""}
+        </Button>
       </div>
+
+      <Dialog open={!!pendingDelete} onOpenChange={(o) => !o && !deleting && setPendingDelete(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {pendingDelete?.kind === "attr" ? "حذف ویژگی؟" : "حذف مقدار؟"}
+            </DialogTitle>
+            <DialogDescription>
+              {pendingDelete?.kind === "attr" ? (
+                <>
+                  ویژگی «{pendingDelete.name}» برای همیشه حذف می‌شود. اگر روی SKU یا سند باز
+                  استفاده شده باشد، سیستم جلوی حذف را می‌گیرد.
+                </>
+              ) : (
+                <>
+                  مقدار «{pendingDelete?.name}» حذف می‌شود. در صورت استفاده در SKU یا سند باز،
+                  حذف ممکن نیست.
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" disabled={deleting} onClick={() => setPendingDelete(null)}>
+              انصراف
+            </Button>
+            <Button variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>
+              {deleting ? "…" : "حذف"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
