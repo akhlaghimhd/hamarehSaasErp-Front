@@ -125,6 +125,10 @@ export const productCatalogService = {
     return unwrapData<ProductVariantDto>(envelope);
   },
 
+  async forceDeleteVariant(variantId: string): Promise<void> {
+    await apiDelete(productCatalogPaths.variantForce(variantId));
+  },
+
   async createTemplate(payload: CreateProductTemplatePayload): Promise<ProductTemplateDto> {
     const envelope = await apiPost(productCatalogPaths.templates, {
       ...templateBody(payload),
