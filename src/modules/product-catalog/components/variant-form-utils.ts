@@ -1,4 +1,3 @@
-/** SKU / barcode suggestion + form shape for product variants */
 import type { ProductTemplateDto, ProductVariantDto } from "../types";
 
 export type VariantForm = {
@@ -21,33 +20,27 @@ export type VariantForm = {
   orderMultiple: string;
   notes: string;
   imageUrl: string;
+  /** attrId -> valueId */
+  attrSelections: Record<string, string>;
 };
 
-export const VALUATION_OPTIONS = [
-  { value: "1", label: "FIFO (اولین ورود)" },
-  { value: "2", label: "میانگین موزون" },
-  { value: "3", label: "بهای استاندارد" },
-] as const;
-
 export function sanitizeCode(raw: string): string {
-  return (
-    (raw || "SKU")
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 24) || "SKU"
-  );
+  return raw
+    .trim()
+    .replace(/[^\w\u0600-\u06FF-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
 }
 
 export function suggestSku(templateCode: string, existing: ProductVariantDto[]): string {
-  const base = sanitizeCode(templateCode);
-  const used = new Set(existing.map((r) => r.sku.toUpperCase()));
-  for (let i = 1; i <= 9999; i++) {
-    const candidate = `${base}-${String(i).padStart(3, "0")}`;
-    if (!used.has(candidate)) return candidate;
+  const used = new Set(existing.map((r) => r.sku));
+  const base = sanitizeCode(templateCode || "SKU") || "SKU";
+  for (let i = 1; i < 10000; i++) {
+    const sku = `${base}-${String(i).padStart(3, "0")}`;
+    if (!used.has(sku)) return sku;
   }
-  return `${base}-${Date.now().toString(36).toUpperCase()}`;
+  return `${base}-${Date.now().toString(36)}`;
 }
 
 function ean13Checksum(digits12: string): string {
@@ -96,6 +89,7 @@ export function defaultsFromTemplate(
     orderMultiple: "",
     notes: "",
     imageUrl: "",
+    attrSelections: {},
   };
 }
 
@@ -120,6 +114,9 @@ export function formFromVariant(v: ProductVariantDto, template: ProductTemplateD
     orderMultiple: v.order_multiple != null ? String(v.order_multiple) : "",
     notes: v.notes ?? "",
     imageUrl: v.image_url ?? "",
+    attrSelections: Object.fromEntries(
+      (v.attribute_values ?? []).map((a) => [a.product_attribute_id, a.product_attribute_value_id])
+    ),
   };
 }
 
@@ -155,5 +152,11 @@ export function formToPayload(form: VariantForm) {
     order_multiple: numOrNull(form.orderMultiple),
     notes: form.notes.trim() || null,
     image_url: form.imageUrl.trim() || null,
+    attribute_values: Object.entries(form.attrSelections || {})
+      .filter(([, vid]) => !!vid)
+      .map(([product_attribute_id, product_attribute_value_id]) => ({
+        product_attribute_id,
+        product_attribute_value_id,
+      })),
   };
 }

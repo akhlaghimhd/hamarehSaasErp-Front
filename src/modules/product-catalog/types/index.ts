@@ -54,6 +54,14 @@ export type ProductVariantDto = {
   notes?: string | null;
   image_url?: string | null;
   created_at?: string;
+  attribute_values?: Array<{
+    product_attribute_id: string;
+    product_attribute_value_id: string;
+    attribute_name?: string | null;
+    attribute_code?: string | null;
+    value_name?: string | null;
+    value_code?: string | null;
+  }>;
 };
 
 export type CreateProductTemplatePayload = {
@@ -102,6 +110,10 @@ export type CreateProductVariantPayload = {
   order_multiple?: number | null;
   notes?: string | null;
   image_url?: string | null;
+  attribute_values?: Array<{
+    product_attribute_id: string;
+    product_attribute_value_id: string;
+  }>;
 };
 
 export type UpdateProductVariantPayload = Partial<CreateProductVariantPayload>;
