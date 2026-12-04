@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, Loader2, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
 import type { ProductTemplateDto, ProductVariantDto } from "../types";
@@ -24,6 +24,8 @@ const PERM_MANAGE = "pricing.list.manage";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
 
 type TierDraft = { min_qty: string; unit_price: string };
+type SortKey = "sku" | "name" | "status" | "tiers" | "price";
+type SortDir = "asc" | "desc";
 
 function attrLabel(v: ProductVariantDto): string {
   const parts = (v.attribute_values ?? [])
@@ -34,6 +36,33 @@ function attrLabel(v: ProductVariantDto): string {
 
 function num(v: number | string | null | undefined): number {
   const n = Number(v);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+/** عدد خام → نمایش با جداکننده هزارگان، بدون اعشار اضافه؛ خروجی با ارقام فارسی */
+function formatMoneyDisplay(value: number | string | null | undefined): string {
+  const n = num(value);
+  if (!Number.isFinite(n)) return "";
+  const rounded = Math.round(n * 100) / 100;
+  const hasFraction = Math.abs(rounded - Math.trunc(rounded)) > 1e-9;
+  const fixed = hasFraction
+    ? rounded.toFixed(2).replace(/\.?0+$/, "")
+    : String(Math.trunc(rounded));
+  const [intPart, frac] = fixed.split(".");
+  const withSep = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const joined = frac != null && frac !== "" ? `${withSep}.${frac}` : withSep;
+  return toFaDigits(joined);
+}
+
+/** ورودی کاربر (با کاما/فاصله/ارقام فارسی) → عدد */
+function parseMoneyInput(raw: string): number {
+  const latin = raw
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[,\s،]/g, "")
+    .trim();
+  if (!latin) return NaN;
+  const n = Number(latin);
   return Number.isFinite(n) ? n : NaN;
 }
 
@@ -56,6 +85,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
   const [loadingLists, setLoadingLists] = useState(false);
   const [loadingItems, setLoadingItems] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const [newListCode, setNewListCode] = useState("STD");
   const [newListName, setNewListName] = useState("لیست استاندارد");
@@ -67,6 +97,8 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
   const [skuQuery, setSkuQuery] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [sortKey, setSortKey] = useState<SortKey>("sku");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [draftTier, setDraftTier] = useState<Record<string, TierDraft>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
@@ -79,6 +111,10 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     () => companyOpts.find((c) => c.value === companyId)?.label ?? "",
     [companyOpts, companyId]
   );
+  const currencyLabel =
+    activeList?.currency_code === "IRR" || !activeList?.currency_code
+      ? "ریال"
+      : activeList.currency_code;
 
   const loadVariantsAndCompanies = useCallback(async () => {
     setLoading(true);
@@ -165,9 +201,17 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     else setItemsByVariant({});
   }, [priceListId, variants, loadItems]);
 
-  const filtered = useMemo(() => {
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
+  };
+
+  const filteredSorted = useMemo(() => {
     const q = skuQuery.trim().toLowerCase();
-    return variants.filter((v) => {
+    let list = variants.filter((v) => {
       if (onlyActive && v.is_active === false) return false;
       const tiers = itemsByVariant[v.product_variant_id] ?? [];
       if (onlyMissing && tiers.length > 0) return false;
@@ -175,18 +219,52 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       const hay = `${v.sku} ${v.name_override ?? ""} ${attrLabel(v)}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [variants, onlyActive, onlyMissing, skuQuery, itemsByVariant]);
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const dir = sortDir === "asc" ? 1 : -1;
+    list = [...list].sort((a, b) => {
+      const ta = itemsByVariant[a.product_variant_id] ?? [];
+      const tb = itemsByVariant[b.product_variant_id] ?? [];
+      const ba = baseTier(ta);
+      const bb = baseTier(tb);
+      let cmp = 0;
+      switch (sortKey) {
+        case "sku":
+          cmp = (a.sku || "").localeCompare(b.sku || "", "fa");
+          break;
+        case "name":
+          cmp = (a.name_override || template.name || "").localeCompare(
+            b.name_override || template.name || "",
+            "fa"
+          );
+          break;
+        case "status":
+          cmp = Number(b.is_active !== false) - Number(a.is_active !== false);
+          break;
+        case "tiers":
+          cmp = ta.length - tb.length;
+          break;
+        case "price": {
+          const pa = ba ? num(ba.unit_price) : -1;
+          const pb = bb ? num(bb.unit_price) : -1;
+          cmp = (Number.isFinite(pa) ? pa : -1) - (Number.isFinite(pb) ? pb : -1);
+          break;
+        }
+      }
+      return cmp * dir;
+    });
+    return list;
+  }, [variants, onlyActive, onlyMissing, skuQuery, itemsByVariant, sortKey, sortDir, template.name]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredSorted.length / pageSize));
   const safePage = Math.min(page, pageCount);
   const pageRows = useMemo(() => {
     const start = (safePage - 1) * pageSize;
-    return filtered.slice(start, start + pageSize);
-  }, [filtered, safePage, pageSize]);
+    return filteredSorted.slice(start, start + pageSize);
+  }, [filteredSorted, safePage, pageSize]);
 
   useEffect(() => {
     setPage(1);
-  }, [skuQuery, onlyActive, onlyMissing, companyId, priceListId, pageSize]);
+  }, [skuQuery, onlyActive, onlyMissing, companyId, priceListId, pageSize, sortKey, sortDir]);
 
   const onCreateList = async () => {
     if (!canManage || !companyId.trim()) return;
@@ -229,6 +307,47 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     }
   };
 
+  const toggleActive = async (v: ProductVariantDto) => {
+    if (!canManage) {
+      toast.error("مجوز تغییر وضعیت واحد فروش را ندارید.");
+      return;
+    }
+    const next = v.is_active === false;
+    setTogglingId(v.product_variant_id);
+    try {
+      await productCatalogService.updateVariant(v.product_variant_id, { is_active: next });
+      setVariants((list) =>
+        list.map((x) =>
+          x.product_variant_id === v.product_variant_id ? { ...x, is_active: next } : x
+        )
+      );
+      toast.success(next ? "واحد فروش فعال شد." : "واحد فروش غیرفعال شد.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تغییر وضعیت ناموفق بود.");
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const SortBtn = ({ k, label }: { k: SortKey; label: string }) => (
+    <button
+      type="button"
+      className="inline-flex items-center gap-1 font-medium hover:text-foreground"
+      onClick={() => toggleSort(k)}
+    >
+      {label}
+      {sortKey === k ? (
+        sortDir === "asc" ? (
+          <ArrowUp className="h-3 w-3" />
+        ) : (
+          <ArrowDown className="h-3 w-3" />
+        )
+      ) : (
+        <ArrowUpDown className="h-3 w-3 opacity-40" />
+      )}
+    </button>
+  );
+
   if (!canView) {
     return <p className="text-sm text-muted-foreground">مجوز مشاهده قیمت را ندارید.</p>;
   }
@@ -253,20 +372,20 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-border/70 bg-card p-4 space-y-3">
-        <p className="text-sm font-medium text-foreground">ابعاد قیمت این صفحه</p>
+      <div className="rounded-xl border border-border/70 bg-card p-4 space-y-2">
+        <p className="text-sm font-medium text-foreground">قیمت‌گذاری این محصول</p>
         <div className="flex flex-wrap gap-2 text-xs">
           <span className="rounded-full bg-muted px-2.5 py-1">شرکت: {companyLabel || "—"}</span>
           <span className="rounded-full bg-muted px-2.5 py-1">
-            لیست: {activeList ? `${activeList.code} · ${activeList.currency_code ?? ""}` : "—"}
+            لیست: {activeList ? activeList.code : "—"}
           </span>
-          <span className="rounded-full bg-muted px-2.5 py-1">واحد فروش (کد واحد)</span>
-          <span className="rounded-full bg-primary/10 text-primary px-2.5 py-1">تیراژ (از مقدار)</span>
+          <span className="rounded-full bg-primary/10 text-primary px-2.5 py-1">
+            واحد پول: {currencyLabel}
+          </span>
         </div>
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          مثل Dynamics / Odoo: برای هر واحد فروش چند پله «از تعداد X → قیمت واحد» تعریف می‌شود. سفارش با
-          تعداد N بالاترین پله‌ای که N ≥ از مقدار باشد را می‌گیرد. نماینده و شعبه روی توافق کانال / سقف
-          فروش است — نه در این جدول.
+        <p className="text-xs text-muted-foreground">
+          قیمت برای هر واحد فروش در لیست قیمت شرکت ثبت می‌شود. می‌توانید چند پله تیراژ (از تعداد) تعریف
+          کنید.
         </p>
       </div>
 
@@ -353,7 +472,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
         </label>
         {loadingItems ? (
           <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> در حال خواندن پله‌ها…
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> در حال خواندن قیمت‌ها…
           </span>
         ) : null}
       </div>
@@ -363,11 +482,21 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
           <thead className="bg-muted/40 text-muted-foreground">
             <tr className="text-right">
               <th className="w-8 p-2" />
-              <th className="p-2 font-medium">کد واحد فروش</th>
-              <th className="p-2 font-medium">نام</th>
-              <th className="p-2 font-medium">وضعیت</th>
-              <th className="p-2 font-medium">پله‌ها</th>
-              <th className="p-2 font-medium">قیمت پایه (از ۱)</th>
+              <th className="p-2">
+                <SortBtn k="sku" label="کد واحد فروش" />
+              </th>
+              <th className="p-2">
+                <SortBtn k="name" label="نام" />
+              </th>
+              <th className="p-2">
+                <SortBtn k="status" label="وضعیت" />
+              </th>
+              <th className="p-2">
+                <SortBtn k="tiers" label="پله‌ها" />
+              </th>
+              <th className="p-2">
+                <SortBtn k="price" label={`قیمت پایه (${currencyLabel})`} />
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -384,6 +513,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                 const base = baseTier(tiers);
                 const open = !!expanded[id];
                 const draft = draftTier[id] ?? { min_qty: "100", unit_price: "" };
+                const active = v.is_active !== false;
                 return (
                   <Fragment key={id}>
                     <tr className="border-t border-border/50 hover:bg-muted/20">
@@ -409,15 +539,32 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                         ) : null}
                       </td>
                       <td className="p-2">
-                        <StatusChip
-                          status={v.is_active === false ? "inactive" : "active"}
-                          label={v.is_active === false ? "غیرفعال" : "فعال"}
-                        />
+                        <button
+                          type="button"
+                          disabled={!canManage || togglingId === id}
+                          className="disabled:opacity-60"
+                          onClick={() => void toggleActive(v)}
+                          title={canManage ? "کلیک برای فعال/غیرفعال" : undefined}
+                        >
+                          {togglingId === id ? (
+                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                          ) : (
+                            <StatusChip
+                              status={active ? "active" : "inactive"}
+                              label={active ? "فعال" : "غیرفعال"}
+                            />
+                          )}
+                        </button>
                       </td>
                       <td className="p-2 tabular-nums">{toFaDigits(String(tiers.length))}</td>
                       <td className="p-2 tabular-nums font-medium">
                         {base ? (
-                          toFaDigits(String(num(base.unit_price)))
+                          <span>
+                            {formatMoneyDisplay(base.unit_price)}{" "}
+                            <span className="text-xs font-normal text-muted-foreground">
+                              {currencyLabel}
+                            </span>
+                          </span>
                         ) : (
                           <span className="text-muted-foreground font-normal">ثبت نشده</span>
                         )}
@@ -428,29 +575,34 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                         <td colSpan={6} className="p-3">
                           <div className="space-y-3 max-w-xl">
                             <p className="text-xs text-muted-foreground">
-                              پله تیراژ (از مقدار → قیمت واحد) — الگوی quantity break
+                              پله تیراژ — از تعداد مشخص به بعد، قیمت واحد زیر اعمال می‌شود. مبالغ به{" "}
+                              <span className="font-medium text-foreground">{currencyLabel}</span> است.
                             </p>
                             <div className="rounded-lg border border-border/60 overflow-hidden">
                               <table className="w-full text-xs">
                                 <thead className="bg-muted/50 text-muted-foreground">
                                   <tr className="text-right">
                                     <th className="p-2">از تعداد</th>
-                                    <th className="p-2">قیمت واحد</th>
+                                    <th className="p-2">قیمت واحد ({currencyLabel})</th>
                                     <th className="p-2 w-24" />
                                   </tr>
                                 </thead>
                                 <tbody>
                                   {tiers.map((t) => (
                                     <tr key={t.price_list_item_id} className="border-t border-border/40">
-                                      <td className="p-2 tabular-nums">{toFaDigits(String(t.min_qty))}</td>
-                                      <td className="p-2 tabular-nums">{toFaDigits(String(t.unit_price))}</td>
+                                      <td className="p-2 tabular-nums">
+                                        {toFaDigits(String(Math.trunc(num(t.min_qty) || 0)))}
+                                      </td>
+                                      <td className="p-2 tabular-nums">
+                                        {formatMoneyDisplay(t.unit_price)} {currencyLabel}
+                                      </td>
                                       <td className="p-2 text-muted-foreground">ثبت‌شده</td>
                                     </tr>
                                   ))}
                                   {!tiers.length ? (
                                     <tr>
                                       <td colSpan={3} className="p-2 text-muted-foreground">
-                                        هنوز پله‌ای نیست — از فرم زیر اضافه کنید (معمولاً از ۱ شروع کنید).
+                                        هنوز پله‌ای نیست — معمولاً اول از تعداد ۱ شروع کنید.
                                       </td>
                                     </tr>
                                   ) : null}
@@ -474,17 +626,38 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-xs">قیمت واحد</Label>
+                                  <Label className="text-xs">قیمت واحد ({currencyLabel})</Label>
                                   <Input
-                                    className="h-8 w-36"
+                                    className="h-8 w-44 text-left tabular-nums"
+                                    dir="ltr"
                                     inputMode="decimal"
+                                    placeholder="مثال: 1,250,000"
                                     value={draft.unit_price}
-                                    onChange={(e) =>
+                                    onChange={(e) => {
+                                      const raw = e.target.value;
+                                      const parsed = parseMoneyInput(raw);
+                                      const display = Number.isFinite(parsed)
+                                        ? formatMoneyDisplay(parsed)
+                                        : raw.replace(/[^\d.,۰-۹٠-٩]/g, "");
                                       setDraftTier((d) => ({
                                         ...d,
-                                        [id]: { ...draft, unit_price: e.target.value },
-                                      }))
-                                    }
+                                        [id]: {
+                                          ...draft,
+                                          unit_price: Number.isFinite(parsed)
+                                            ? formatMoneyDisplay(parsed)
+                                            : display,
+                                        },
+                                      }));
+                                    }}
+                                    onBlur={() => {
+                                      const parsed = parseMoneyInput(draft.unit_price);
+                                      if (Number.isFinite(parsed)) {
+                                        setDraftTier((d) => ({
+                                          ...d,
+                                          [id]: { ...draft, unit_price: formatMoneyDisplay(parsed) },
+                                        }));
+                                      }
+                                    }}
                                   />
                                 </div>
                                 <Button
@@ -492,8 +665,12 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                                   className="h-8 gap-1"
                                   disabled={savingKey?.startsWith(id)}
                                   onClick={() => {
-                                    const mq = Number(draft.min_qty);
-                                    const up = Number(draft.unit_price);
+                                    const mq = Number(
+                                      String(draft.min_qty)
+                                        .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+                                        .replace(/[^\d.]/g, "")
+                                    );
+                                    const up = parseMoneyInput(draft.unit_price);
                                     if (!Number.isFinite(mq) || mq <= 0) {
                                       toast.error("از تعداد نامعتبر است.");
                                       return;
@@ -528,7 +705,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
-          {toFaDigits(String(filtered.length))} واحد · صفحه {toFaDigits(String(safePage))} از{" "}
+          {toFaDigits(String(filteredSorted.length))} واحد · صفحه {toFaDigits(String(safePage))} از{" "}
           {toFaDigits(String(pageCount))}
         </span>
         <div className="flex items-center gap-2">
