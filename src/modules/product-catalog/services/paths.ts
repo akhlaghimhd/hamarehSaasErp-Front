@@ -22,4 +22,10 @@ export const productCatalogPaths = {
     `${PRODUCT_CATALOG_BASE}/templates/${templateId}/attribute-matrix`,
   generateVariants: (templateId: string) =>
     `${PRODUCT_CATALOG_BASE}/templates/${templateId}/generate-variants`,
+  variantImages: (variantId: string) =>
+    `${PRODUCT_CATALOG_BASE}/variants/${variantId}/images`,
+  variantImagePrimary: (imageId: string) =>
+    `${PRODUCT_CATALOG_BASE}/variant-images/${imageId}/primary`,
+  variantImage: (imageId: string) =>
+    `${PRODUCT_CATALOG_BASE}/variant-images/${imageId}`,
 } as const;
