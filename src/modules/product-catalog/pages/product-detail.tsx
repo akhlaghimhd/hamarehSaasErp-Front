@@ -184,9 +184,15 @@ export function ProductDetailPage() {
           </p>
         </div>
         {tab === "overview" && canUpdate ? (
-          <Button disabled={saving || !dirty} className="gap-1" onClick={() => void onSaveOverview()}>
+          <Button
+            disabled={saving || !dirty}
+            className="gap-1"
+            onClick={() => void onSaveOverview()}
+            title={dirty ? "تغییرات را در سرور ذخیره می‌کند" : "تغییری برای ذخیره نیست"}
+          >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             ذخیره کلیات
+            {dirty ? <span className="ms-1 rounded-full bg-background/20 px-1.5 text-[10px]">*</span> : null}
           </Button>
         ) : null}
       </div>
@@ -230,7 +236,11 @@ export function ProductDetailPage() {
             setDirty={setDirty}
             canUpdate={!!canUpdate}
             categories={categories}
+            onCategoriesChange={setCategories}
             code={template.code}
+            dirty={dirty}
+            saving={saving}
+            onSave={() => void onSaveOverview()}
           />
         ) : null}
         {tab === "attributes" ? (
@@ -247,11 +257,7 @@ export function ProductDetailPage() {
             <VariantsPanel template={template} showMatrix />
           </div>
         ) : null}
-        {tab === "pricing" ? (
-          <div className="rounded-xl border border-border/70 bg-card p-5">
-            <ProductPricingPanel template={template} />
-          </div>
-        ) : null}
+        {tab === "pricing" ? <ProductPricingPanel template={template} /> : null}
       </div>
     </div>
   );
