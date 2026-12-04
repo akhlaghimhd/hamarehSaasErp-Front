@@ -28,6 +28,7 @@ function asArray<T>(data: T[] | { data?: T[] } | null | undefined): T[] {
 
 export type ProductAttributeDto = {
   product_attribute_id: string;
+  created_at?: string;
   code: string;
   name: string;
   display_type?: string;
@@ -203,6 +204,14 @@ export const productCatalogService = {
   ): Promise<ProductAttributeValueDto> {
     const envelope = await apiPost(productCatalogPaths.attributeValues(attributeId), payload);
     return unwrapData<ProductAttributeValueDto>(envelope);
+  },
+
+  async deleteAttribute(attributeId: string): Promise<void> {
+    await apiDelete(productCatalogPaths.attribute(attributeId));
+  },
+
+  async deleteAttributeValue(attributeId: string, valueId: string): Promise<void> {
+    await apiDelete(productCatalogPaths.attributeValue(attributeId, valueId));
   },
 
   async getTemplateMatrix(templateId: string): Promise<TemplateMatrixLine[]> {
