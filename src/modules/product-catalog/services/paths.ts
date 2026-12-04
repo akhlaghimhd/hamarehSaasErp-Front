@@ -7,6 +7,7 @@ export const productCatalogPaths = {
   variants: `${PRODUCT_CATALOG_BASE}/variants`,
   variant: (id: string) => `${PRODUCT_CATALOG_BASE}/variants/${id}`,
   variantRestore: (id: string) => `${PRODUCT_CATALOG_BASE}/variants/${id}/restore`,
+  variantForce: (id: string) => `${PRODUCT_CATALOG_BASE}/variants/${id}/force`,
   templateVariants: (templateId: string) =>
     `${PRODUCT_CATALOG_BASE}/templates/${templateId}/variants`,
   categories: `${PRODUCT_CATALOG_BASE}/categories`,
