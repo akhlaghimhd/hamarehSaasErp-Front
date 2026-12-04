@@ -28,4 +28,8 @@ export const productCatalogPaths = {
     `${PRODUCT_CATALOG_BASE}/variant-images/${imageId}/primary`,
   variantImage: (imageId: string) =>
     `${PRODUCT_CATALOG_BASE}/variant-images/${imageId}`,
+  attributeRestore: (attributeId: string) =>
+    `${PRODUCT_CATALOG_BASE}/attributes/${attributeId}/restore`,
+  attributeForce: (attributeId: string) =>
+    `${PRODUCT_CATALOG_BASE}/attributes/${attributeId}/force`,
 } as const;

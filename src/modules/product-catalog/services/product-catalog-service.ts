@@ -183,8 +183,10 @@ export const productCatalogService = {
     await apiDelete(productCatalogPaths.variant(variantId));
   },
 
-  async listAttributes(): Promise<ProductAttributeDto[]> {
-    const envelope = await apiGet(productCatalogPaths.attributes);
+  async listAttributes(opts?: { onlyTrashed?: boolean }): Promise<ProductAttributeDto[]> {
+    const envelope = await apiGet(productCatalogPaths.attributes, {
+      params: opts?.onlyTrashed ? { only_trashed: true } : undefined,
+    });
     return asArray(unwrapData(envelope));
   },
 
@@ -207,6 +209,15 @@ export const productCatalogService = {
 
   async deleteAttribute(attributeId: string): Promise<void> {
     await apiDelete(productCatalogPaths.attribute(attributeId));
+  },
+
+  async restoreAttribute(attributeId: string): Promise<ProductAttributeDto> {
+    const envelope = await apiPost(productCatalogPaths.attributeRestore(attributeId), {});
+    return unwrapData<ProductAttributeDto>(envelope);
+  },
+
+  async forceDeleteAttribute(attributeId: string): Promise<void> {
+    await apiDelete(productCatalogPaths.attributeForce(attributeId));
   },
 
   async deleteAttributeValue(attributeId: string, valueId: string): Promise<void> {
