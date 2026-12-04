@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Trash2, Banknote } from "lucide-react";
 import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
 import type { ProductTemplateDto, ProductVariantDto } from "../types";
+import { pricingService, type PriceListDto } from "@/modules/pricing/services/pricing-service";
+import { commercialLookups } from "@/shared/commercial/lookups";
 import { usePermission } from "@/auth";
 import { StatusChip } from "@/shared/components/data-display/status-chip";
 import { Button } from "@/shared/components/ui/button";
@@ -12,6 +14,13 @@ import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Checkbox } from "@/shared/components/ui/checkbox";
 import { Separator } from "@/shared/components/ui/separator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/components/ui/select";
 import {
   Table,
   TableBody,
@@ -72,10 +81,6 @@ type Props = {
   onChanged?: () => void;
 };
 
-/**
- * مدیریت واحدهای فروش (Variant/SKU) یک قالب.
- * رنگ/سایز ساخت‌یافته Attribute در موج بعدی؛ فعلاً با SKU و نام متمایز (مثلاً RED-42).
- */
 export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props) {
   const canCreate = usePermission(PERM_V_CREATE);
   const canUpdate = usePermission(PERM_V_UPDATE);
@@ -90,6 +95,12 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
   const [deleteTarget, setDeleteTarget] = useState<ProductVariantDto | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [showForm, setShowForm] = useState(false);
+
+  const [priceTarget, setPriceTarget] = useState<ProductVariantDto | null>(null);
+  const [priceLists, setPriceLists] = useState<PriceListDto[]>([]);
+  const [priceListId, setPriceListId] = useState("");
+  const [unitPrice, setUnitPrice] = useState("");
+  const [priceSaving, setPriceSaving] = useState(false);
 
   const load = useCallback(async () => {
     if (!template) return;
@@ -193,6 +204,48 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
     }
   };
 
+  const openPrice = async (v: ProductVariantDto) => {
+    setPriceTarget(v);
+    setUnitPrice("");
+    setPriceListId("");
+    try {
+      const companies = await commercialLookups.companies();
+      const companyId = companies[0]?.company_id;
+      const lists = await pricingService.list(companyId);
+      setPriceLists(lists);
+      if (lists[0]) setPriceListId(lists[0].price_list_id);
+    } catch {
+      setPriceLists([]);
+      toast.error("بارگذاری لیست قیمت ناموفق بود. مجوز pricing را بررسی کنید.");
+    }
+  };
+
+  const savePrice = async () => {
+    if (!priceTarget || !priceListId) {
+      toast.error("لیست قیمت را انتخاب کنید.");
+      return;
+    }
+    const n = Number(unitPrice);
+    if (!Number.isFinite(n) || n < 0) {
+      toast.error("قیمت معتبر وارد کنید.");
+      return;
+    }
+    setPriceSaving(true);
+    try {
+      await pricingService.addItem(priceListId, {
+        product_variant_id: priceTarget.product_variant_id,
+        unit_price: n,
+        uom_code: template?.base_uom_code || "EA",
+      });
+      toast.success("قیمت برای این Variant ثبت شد.");
+      setPriceTarget(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "ثبت قیمت ناموفق بود.");
+    } finally {
+      setPriceSaving(false);
+    }
+  };
+
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
@@ -205,8 +258,8 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
                   قالب <span className="font-medium text-foreground">{template.name}</span>{" "}
                   <span className="font-mono text-xs">({template.code})</span>
                   <br />
-                  هر SKU یک واحد قابل فروش است (مثلاً رنگ قرمز / سایز ۴۲). قیمت جدا در ماژول قیمت‌گذاری
-                  روی همین variant_id ثبت می‌شود.
+                  هر SKU یک واحد قابل فروش/انبار/قیمت است. برای رنگ و سایز فعلاً SKU و نام متمایز
+                  بگذارید (ماتریس ویژگی در فاز بعد).
                 </>
               ) : null}
             </SheetDescription>
@@ -232,7 +285,7 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
                 </h4>
                 {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5 col-span-2 sm:col-span-1">
+                  <div className="col-span-2 space-y-1.5 sm:col-span-1">
                     <Label>
                       SKU <span className="text-destructive">*</span>
                     </Label>
@@ -243,7 +296,7 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
                       placeholder="SHOE-RED-42"
                     />
                   </div>
-                  <div className="space-y-1.5 col-span-2 sm:col-span-1">
+                  <div className="col-span-2 space-y-1.5 sm:col-span-1">
                     <Label>بارکد</Label>
                     <Input
                       className="h-9 font-mono text-xs"
@@ -253,16 +306,13 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>نام متمایز (رنگ / مدل / …)</Label>
+                  <Label>نام متمایز (رنگ / سایز / …)</Label>
                   <Input
                     className="h-9"
                     value={form.nameOverride}
                     onChange={(e) => setForm((f) => ({ ...f, nameOverride: e.target.value }))}
                     placeholder="قرمز — سایز ۴۲"
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    ماتریس ویژگی ساخت‌یافته (Attribute) در موج بعد؛ تا آن زمان نام و SKU را توصیفی بگذارید.
-                  </p>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div className="space-y-1.5">
@@ -304,18 +354,14 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
                   <label className="flex items-center gap-2">
                     <Checkbox
                       checked={form.requiresBatch}
-                      onCheckedChange={(c) =>
-                        setForm((f) => ({ ...f, requiresBatch: c === true }))
-                      }
+                      onCheckedChange={(c) => setForm((f) => ({ ...f, requiresBatch: c === true }))}
                     />
-                    نیاز به بچ
+                    نیاز به بچ / سری تولید
                   </label>
                   <label className="flex items-center gap-2">
                     <Checkbox
                       checked={form.requiresSerial}
-                      onCheckedChange={(c) =>
-                        setForm((f) => ({ ...f, requiresSerial: c === true }))
-                      }
+                      onCheckedChange={(c) => setForm((f) => ({ ...f, requiresSerial: c === true }))}
                     />
                     نیاز به سریال
                   </label>
@@ -353,9 +399,7 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
                       <TableHead className="text-right">SKU</TableHead>
                       <TableHead className="text-right">نام</TableHead>
                       <TableHead className="text-right">وضعیت</TableHead>
-                      {(canUpdate || canDelete) && (
-                        <TableHead className="w-[88px] text-right">عملیات</TableHead>
-                      )}
+                      <TableHead className="w-[120px] text-right">عملیات</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -369,32 +413,34 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
                             tone={v.is_active === false ? "neutral" : "success"}
                           />
                         </TableCell>
-                        {(canUpdate || canDelete) && (
-                          <TableCell>
-                            <div className="flex justify-end gap-0.5">
-                              {canUpdate ? (
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="h-8 w-8"
-                                  onClick={() => startEdit(v)}
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </Button>
-                              ) : null}
-                              {canDelete ? (
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="h-8 w-8 text-destructive"
-                                  onClick={() => setDeleteTarget(v)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              ) : null}
-                            </div>
-                          </TableCell>
-                        )}
+                        <TableCell>
+                          <div className="flex justify-end gap-0.5">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8"
+                              title="ثبت قیمت"
+                              onClick={() => void openPrice(v)}
+                            >
+                              <Banknote className="h-3.5 w-3.5" />
+                            </Button>
+                            {canUpdate ? (
+                              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startEdit(v)}>
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            ) : null}
+                            {canDelete ? (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-destructive"
+                                onClick={() => setDeleteTarget(v)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            ) : null}
+                          </div>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -419,6 +465,62 @@ export function VariantsSheet({ template, open, onOpenChange, onChanged }: Props
             </Button>
             <Button variant="destructive" disabled={deleting} onClick={() => void onDelete()}>
               {deleting ? "…" : "حذف"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!priceTarget} onOpenChange={(v) => !v && setPriceTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>قیمت Variant</DialogTitle>
+            <DialogDescription>
+              ثبت قیمت واحد برای SKU «{priceTarget?.sku}» در لیست قیمت انتخاب‌شده.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            {priceLists.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                لیست قیمتی یافت نشد. ابتدا از صفحه قیمت‌گذاری یک لیست بسازید.
+              </p>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <Label>لیست قیمت</Label>
+                  <Select value={priceListId} onValueChange={setPriceListId}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="انتخاب…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {priceLists.map((pl) => (
+                        <SelectItem key={pl.price_list_id} value={pl.price_list_id}>
+                          {pl.name || pl.code}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>قیمت واحد</Label>
+                  <Input
+                    className="h-9"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={unitPrice}
+                    onChange={(e) => setUnitPrice(e.target.value)}
+                    placeholder="0"
+                  />
+                </div>
+              </>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={priceSaving} onClick={() => setPriceTarget(null)}>
+              انصراف
+            </Button>
+            <Button disabled={priceSaving || priceLists.length === 0} onClick={() => void savePrice()}>
+              {priceSaving ? "…" : "ثبت قیمت"}
             </Button>
           </DialogFooter>
         </DialogContent>
