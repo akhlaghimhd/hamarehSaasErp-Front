@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Banknote, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Banknote, Loader2, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
-import { AttributeMatrixPanel } from "./attribute-matrix-panel";
 import type { ProductTemplateDto, ProductVariantDto } from "../types";
 import { pricingService, type PriceListDto } from "@/modules/pricing/services/pricing-service";
 import { usePermission } from "@/auth";
@@ -69,18 +68,18 @@ const emptyVariant = (): VariantForm => ({
 
 type Props = {
   template: ProductTemplateDto;
-  showMatrix?: boolean;
   onChanged?: () => void;
 };
 
-export function VariantsPanel({ template, showMatrix = true, onChanged }: Props) {
+export function VariantsPanel({ template, onChanged }: Props) {
   const canCreate = usePermission(PERM_V_CREATE);
   const canUpdate = usePermission(PERM_V_UPDATE);
   const canDelete = usePermission(PERM_V_DELETE);
 
   const [rows, setRows] = useState<ProductVariantDto[]>([]);
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState<VariantForm>(emptyVariant);
+  const [generating, setGenerating] = useState(false);
+  const [form, setForm] = useState<VariantForm>(emptyVariant());
   const [editing, setEditing] = useState<ProductVariantDto | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -157,15 +156,14 @@ export function VariantsPanel({ template, showMatrix = true, onChanged }: Props)
         toast.success("واحد فروش به‌روز شد.");
       } else {
         await productCatalogService.createVariant(template.product_template_id, payload);
-        toast.success("واحد فروش ثبت شد.");
+        toast.success("واحد فروش ایجاد شد.");
       }
       setShowForm(false);
       setEditing(null);
-      setForm(emptyVariant());
       await load();
       onChanged?.();
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : "ثبت ناموفق بود.");
+      setFormError(e instanceof Error ? e.message : "ذخیره ناموفق بود.");
     } finally {
       setSaving(false);
     }
@@ -190,13 +188,11 @@ export function VariantsPanel({ template, showMatrix = true, onChanged }: Props)
   const openPrice = async (v: ProductVariantDto) => {
     setPriceTarget(v);
     setUnitPrice("");
+    setPriceListId("");
     try {
-      const lists = await pricingService.list();
-      setPriceLists(lists);
-      if (lists[0]) setPriceListId(lists[0].price_list_id);
+      setPriceLists(await pricingService.listPriceLists());
     } catch {
       setPriceLists([]);
-      toast.error("بارگذاری لیست قیمت ناموفق بود.");
     }
   };
 
@@ -226,35 +222,63 @@ export function VariantsPanel({ template, showMatrix = true, onChanged }: Props)
     }
   };
 
+  const generateFromMatrix = async () => {
+    setGenerating(true);
+    try {
+      const res = await productCatalogService.generateVariants(template.product_template_id);
+      toast.success(
+        `${toFaDigits(String(res.created))} واحد ساخته شد` +
+          (res.skipped ? ` (${toFaDigits(String(res.skipped))} از قبل بود)` : "")
+      );
+      await load();
+      onChanged?.();
+    } catch (e) {
+      toast.error(
+        e instanceof Error
+          ? e.message
+          : "تولید از ویژگی‌ها ناموفق بود. ابتدا در تب ویژگی‌ها مقادیر را تنظیم کنید."
+      );
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {showMatrix ? (
-        <div className="rounded-xl border border-border/70 bg-card p-4">
-          <h3 className="mb-1 text-sm font-semibold">ماتریس ویژگی → تولید واحد فروش</h3>
-          <p className="mb-3 text-xs text-muted-foreground">
-            رنگ، سایز و … را برای «{template.name}» تعریف کنید، سپس ترکیب‌ها را بسازید.
-          </p>
-          <AttributeMatrixPanel
-            templateId={template.product_template_id}
-            onGenerated={() => {
-              void load();
-              onChanged?.();
-            }}
-          />
-        </div>
-      ) : null}
-
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">
-            {loading ? "بارگذاری…" : `${toFaDigits(String(rows.length))} واحد فروش (SKU)`}
-          </p>
-          {canCreate ? (
-            <Button size="sm" className="gap-1" onClick={startCreate}>
-              <Plus className="h-4 w-4" />
-              ثبت دستی SKU
-            </Button>
-          ) : null}
+          <div>
+            <p className="text-sm font-medium text-foreground">واحدهای فروش (SKU)</p>
+            <p className="text-xs text-muted-foreground">
+              {loading
+                ? "بارگذاری…"
+                : `${toFaDigits(String(rows.length))} واحد · ترکیب‌ها از تب ویژگی‌ها می‌آیند`}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canCreate ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="gap-1"
+                disabled={generating}
+                onClick={() => void generateFromMatrix()}
+              >
+                {generating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                تولید از ویژگی‌ها
+              </Button>
+            ) : null}
+            {canCreate ? (
+              <Button size="sm" className="gap-1" onClick={startCreate}>
+                <Plus className="h-4 w-4" />
+                ثبت دستی
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         {showForm ? (
@@ -334,21 +358,22 @@ export function VariantsPanel({ template, showMatrix = true, onChanged }: Props)
         ) : null}
 
         {loading ? (
-          <Skeleton className="h-32 w-full rounded-xl" />
-        ) : rows.length === 0 ? (
+          <Skeleton className="h-32 w-full" />
+        ) : rows.length === 0 && !showForm ? (
           <EmptyState
             title="واحد فروشی ثبت نشده"
-            description="از ماتریس ویژگی تولید کنید یا SKU را دستی اضافه کنید."
+            description="از دکمه «تولید از ویژگی‌ها» ترکیب‌ها را بسازید یا SKU را دستی ثبت کنید."
           />
-        ) : (
+        ) : rows.length > 0 ? (
           <div className="overflow-hidden rounded-xl border border-border/70">
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="hover:bg-transparent">
                   <TableHead className="text-right">SKU</TableHead>
                   <TableHead className="text-right">نام</TableHead>
-                  <TableHead className="text-right">وضعیت</TableHead>
-                  <TableHead className="w-36 text-left">عملیات</TableHead>
+                  <TableHead className="text-right">بارکد</TableHead>
+                  <TableHead className="text-center">وضعیت</TableHead>
+                  <TableHead className="w-[120px] text-center">عملیات</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -356,36 +381,28 @@ export function VariantsPanel({ template, showMatrix = true, onChanged }: Props)
                   <TableRow key={v.product_variant_id}>
                     <TableCell className="font-mono text-xs">{v.sku}</TableCell>
                     <TableCell>{v.name_override || "—"}</TableCell>
-                    <TableCell>{v.is_active === false ? "غیرفعال" : "فعال"}</TableCell>
-                    <TableCell className="text-left">
-                      <div className="inline-flex gap-1">
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8"
-                          title="قیمت"
-                          onClick={() => void openPrice(v)}
-                        >
-                          <Banknote className="h-4 w-4" />
-                        </Button>
+                    <TableCell className="font-mono text-xs">{v.barcode || "—"}</TableCell>
+                    <TableCell className="text-center text-xs">
+                      {v.is_active === false ? "غیرفعال" : "فعال"}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-center gap-1">
                         {canUpdate ? (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8"
-                            onClick={() => startEdit(v)}
-                          >
-                            <Pencil className="h-4 w-4" />
+                          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => startEdit(v)}>
+                            <Pencil className="h-3.5 w-3.5" />
                           </Button>
                         ) : null}
+                        <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => void openPrice(v)}>
+                          <Banknote className="h-3.5 w-3.5" />
+                        </Button>
                         {canDelete ? (
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-8 w-8 text-destructive"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
                             onClick={() => setDeleteTarget(v)}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         ) : null}
                       </div>
@@ -395,16 +412,14 @@ export function VariantsPanel({ template, showMatrix = true, onChanged }: Props)
               </TableBody>
             </Table>
           </div>
-        )}
+        ) : null}
       </div>
 
       <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>حذف واحد فروش؟</DialogTitle>
-            <DialogDescription>
-              SKU «{deleteTarget?.sku}» از محصول «{template.name}» حذف می‌شود.
-            </DialogDescription>
+            <DialogDescription>SKU «{deleteTarget?.sku}» حذف نرم می‌شود.</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button variant="outline" disabled={deleting} onClick={() => setDeleteTarget(null)}>
@@ -463,10 +478,7 @@ export function VariantsPanel({ template, showMatrix = true, onChanged }: Props)
             <Button variant="outline" disabled={priceSaving} onClick={() => setPriceTarget(null)}>
               انصراف
             </Button>
-            <Button
-              disabled={priceSaving || priceLists.length === 0}
-              onClick={() => void savePrice()}
-            >
+            <Button disabled={priceSaving || priceLists.length === 0} onClick={() => void savePrice()}>
               {priceSaving ? "…" : "ثبت قیمت"}
             </Button>
           </DialogFooter>
