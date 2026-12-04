@@ -7,7 +7,6 @@ import {
   Hash,
   Loader2,
   Plus,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -63,11 +62,10 @@ function createdTs(a: ProductAttributeDto): number {
   return Number.isFinite(t) ? t : 0;
 }
 
-export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
+export function AttributeMatrixPanel({ templateId }: Props) {
   const [catalog, setCatalog] = useState<ProductAttributeDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [generating, setGenerating] = useState(false);
   const [savingMatrix, setSavingMatrix] = useState(false);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [draftByAttr, setDraftByAttr] = useState<Record<string, string>>({});
@@ -319,27 +317,6 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
     }
   };
 
-  const generate = async () => {
-    if (comboCount === 0) {
-      toast.error("حداقل یک مقدار را روشن کنید.");
-      return;
-    }
-    setGenerating(true);
-    try {
-      await persistMatrix(selected, true);
-      const res = await productCatalogService.generateVariants(templateId);
-      toast.success(
-        `${toFaDigits(String(res.created))} واحد ساخته شد` +
-          (res.skipped ? ` (${toFaDigits(String(res.skipped))} تکراری)` : "")
-      );
-      onGenerated?.();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "تولید ناموفق بود.");
-    } finally {
-      setGenerating(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
@@ -397,7 +374,7 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
           <Button type="button" size="icon" variant={sortMode === "values" ? "secondary" : "ghost"} className="h-8 w-8" onClick={() => setSortMode("values")}><Hash className="h-3.5 w-3.5" /></Button>
         </div>
 
-        {(savingMatrix || generating) && (
+        {savingMatrix && (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         )}
       </div>
@@ -527,24 +504,15 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/20 px-4 py-3">
+      {comboCount > 0 ? (
         <p className="text-xs text-muted-foreground">
-          {comboCount > 0
-            ? `${toFaDigits(String(comboCount))} ترکیب از مقادیر روشن آماده تولید است.`
-            : "مقادیر را با کلیک روشن کنید تا SKU ساخته شود."}
+          {toFaDigits(String(comboCount))} ترکیب آماده است — تولید واحد فروش از تب «واحدهای فروش».
         </p>
-        <Button
-          type="button"
-          size="sm"
-          className="gap-1.5"
-          disabled={generating || comboCount === 0}
-          onClick={() => void generate()}
-        >
-          {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-          تولید واحدهای فروش
-          {comboCount > 0 ? ` (${toFaDigits(String(comboCount))})` : ""}
-        </Button>
-      </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          مقادیر را روشن کنید. ساخت SKU در تب «واحدهای فروش» انجام می‌شود.
+        </p>
+      )}
 
       <Dialog open={!!pendingDelete} onOpenChange={(o) => !o && !deleting && setPendingDelete(null)}>
         <DialogContent>
@@ -556,7 +524,7 @@ export function AttributeMatrixPanel({ templateId, onGenerated }: Props) {
               {pendingDelete?.kind === "attr" ? (
                 <>
                   ویژگی «{pendingDelete.name}» از سیستم حذف می‌شود. اگر روی SKU استفاده شده باشد
-                  حذف ممکن نیست. برای فقط جدا کردن از این محصول از دکمه «جدا کردن از محصول» استفاده کنید.
+                  حذف ممکن نیست.
                 </>
               ) : (
                 <>
