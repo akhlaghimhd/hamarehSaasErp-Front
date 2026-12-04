@@ -95,10 +95,23 @@ function templateBody(payload: CreateProductTemplatePayload | UpdateProductTempl
   return body;
 }
 
+const categoriesCache: { at: number; rows: ProductCategoryDto[] } = { at: 0, rows: [] };
+const CATEGORIES_TTL_MS = 60_000;
+
 export const productCatalogService = {
-  async listCategories(): Promise<ProductCategoryDto[]> {
+  async listCategories(force = false): Promise<ProductCategoryDto[]> {
+    if (
+      !force &&
+      categoriesCache.rows.length &&
+      Date.now() - categoriesCache.at < CATEGORIES_TTL_MS
+    ) {
+      return categoriesCache.rows;
+    }
     const envelope = await apiGet(productCatalogPaths.categories);
-    return asArray(unwrapData(envelope));
+    const rows = asArray(unwrapData(envelope));
+    categoriesCache.at = Date.now();
+    categoriesCache.rows = rows;
+    return rows;
   },
 
   async createCategory(payload: { code: string; name: string }): Promise<ProductCategoryDto> {
