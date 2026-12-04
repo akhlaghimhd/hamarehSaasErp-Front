@@ -286,7 +286,11 @@ export function ProductOverviewForm({
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
                 <FieldLabel tip={TIPS.category}>دسته</FieldLabel>
-                <Select value={form.categoryId || "__none__"} disabled={!canUpdate} onValueChange={(v) => patch("categoryId", v === "__none__" ? "" : v)}>
+                <Select
+                  value={form.categoryId || "__none__"}
+                  disabled={!canUpdate}
+                  onValueChange={(v) => patch("categoryId", v === "__none__" ? "" : v)}
+                >
                   <SelectTrigger className="h-9"><SelectValue placeholder="بدون دسته" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">بدون دسته</SelectItem>
@@ -300,8 +304,26 @@ export function ProductOverviewForm({
                 ) : null}
                 {canUpdate ? (
                   <div className="flex gap-2 pt-1">
-                    <Input className="h-8 text-sm" placeholder="نام دسته جدید" value={newCatName} onChange={(e) => setNewCatName(e.target.value)}\n                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void createCategory(); } }} />
-                    <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 gap-1" disabled={creatingCat || !newCatName.trim()} onClick={() => void createCategory()}>
+                    <Input
+                      className="h-8 text-sm"
+                      placeholder="نام دسته جدید"
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void createCategory();
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 shrink-0 gap-1"
+                      disabled={creatingCat || !newCatName.trim()}
+                      onClick={() => void createCategory()}
+                    >
                       {creatingCat ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
                       دسته
                     </Button>
@@ -310,7 +332,11 @@ export function ProductOverviewForm({
               </div>
               <div className="space-y-1.5">
                 <FieldLabel tip={TIPS.lifecycle}>چرخه عمر</FieldLabel>
-                <Select value={String(form.lifecycleStatus)} disabled={!canUpdate} onValueChange={(v) => patch("lifecycleStatus", Number(v))}>
+                <Select
+                  value={String(form.lifecycleStatus)}
+                  disabled={!canUpdate}
+                  onValueChange={(v) => patch("lifecycleStatus", Number(v))}
+                >
                   <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {LIFECYCLE_OPTIONS.map((o) => (
@@ -359,7 +385,11 @@ export function ProductOverviewForm({
               </div>
               <div className="space-y-1.5">
                 <FieldLabel tip={TIPS.fulfillment}>پروفایل تحویل</FieldLabel>
-                <Select value={String(form.fulfillment)} disabled={!canUpdate} onValueChange={(v) => patch("fulfillment", Number(v))}>
+                <Select
+                  value={String(form.fulfillment)}
+                  disabled={!canUpdate}
+                  onValueChange={(v) => patch("fulfillment", Number(v))}
+                >
                   <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {FULFILLMENT_OPTIONS.map((o) => (
@@ -370,7 +400,14 @@ export function ProductOverviewForm({
               </div>
               <div className="space-y-1.5">
                 <FieldLabel tip={TIPS.taxCategory}>دسته مالیاتی</FieldLabel>
-                <Input className="h-9 font-mono text-sm" dir="ltr" value={form.taxCategory} disabled={!canUpdate} placeholder="VAT-STD یا معاف" onChange={(e) => patch("taxCategory", e.target.value)} />
+                <Input
+                  className="h-9 font-mono text-sm"
+                  dir="ltr"
+                  value={form.taxCategory}
+                  disabled={!canUpdate}
+                  placeholder="VAT-STD یا معاف"
+                  onChange={(e) => patch("taxCategory", e.target.value)}
+                />
               </div>
             </div>
           </section>
@@ -378,7 +415,9 @@ export function ProductOverviewForm({
           <section className="space-y-3 rounded-xl border border-border/60 bg-card p-4 lg:col-span-2">
             <Tooltip>
               <TooltipTrigger asChild>
-                <h3 className="inline-block cursor-help border-b border-dotted border-muted-foreground/40 text-sm font-semibold">قابلیت‌های عملیاتی</h3>
+                <h3 className="inline-block cursor-help border-b border-dotted border-muted-foreground/40 text-sm font-semibold">
+                  قابلیت‌های عملیاتی
+                </h3>
               </TooltipTrigger>
               <TooltipContent side="top" className="max-w-sm text-right leading-relaxed">{TIPS.flags}</TooltipContent>
             </Tooltip>
