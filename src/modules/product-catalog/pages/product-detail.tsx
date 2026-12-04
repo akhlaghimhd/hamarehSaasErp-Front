@@ -16,6 +16,14 @@ import { usePermission } from "@/auth";
 import { StatusChip } from "@/shared/components/data-display/status-chip";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/shared/components/ui/dialog";
 import { cn } from "@/shared/lib/utils";
 import {
   ProductOverviewForm,
@@ -48,6 +56,8 @@ export function ProductDetailPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveAction, setLeaveAction] = useState<null | (() => void)>(null);
 
   useEffect(() => {
     setTemplateId(getProductFocusId());
@@ -166,7 +176,11 @@ export function ProductDetailPage() {
             type="button"
             className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
             onClick={() => {
-              if (dirty && !window.confirm("تغییرات ذخیره‌نشده دارید. خارج شوید؟")) return;
+              if (dirty) {
+                setLeaveAction(() => () => router.push(PRODUCT_LIST_HREF));
+                setLeaveOpen(true);
+                return;
+              }
               router.push(PRODUCT_LIST_HREF);
             }}
           >
@@ -212,7 +226,9 @@ export function ProductDetailPage() {
             type="button"
             onClick={() => {
               if (tab === "overview" && dirty && t.id !== "overview") {
-                if (!window.confirm("تغییرات کلیات ذخیره‌نشده است. تب را عوض کنید؟")) return;
+                setLeaveAction(() => () => setTab(t.id));
+                setLeaveOpen(true);
+                return;
               }
               setTab(t.id);
             }}
@@ -238,9 +254,6 @@ export function ProductDetailPage() {
             categories={categories}
             onCategoriesChange={setCategories}
             code={template.code}
-            dirty={dirty}
-            saving={saving}
-            onSave={() => void onSaveOverview()}
           />
         ) : null}
         {tab === "attributes" ? (
@@ -259,6 +272,48 @@ export function ProductDetailPage() {
         ) : null}
         {tab === "pricing" ? <ProductPricingPanel template={template} /> : null}
       </div>
+
+      <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>تغییرات ذخیره‌نشده</DialogTitle>
+            <DialogDescription>
+              تغییرات کلیات هنوز ذخیره نشده‌اند. می‌خواهید بدون ذخیره ادامه دهید؟
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="outline" onClick={() => setLeaveOpen(false)}>
+              ماندن در صفحه
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setLeaveOpen(false);
+                setDirty(false);
+                const act = leaveAction;
+                setLeaveAction(null);
+                act?.();
+              }}
+            >
+              خروج بدون ذخیره
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setLeaveOpen(false);
+                void onSaveOverview().then(() => {
+                  const act = leaveAction;
+                  setLeaveAction(null);
+                  act?.();
+                });
+              }}
+            >
+              ذخیره و ادامه
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
