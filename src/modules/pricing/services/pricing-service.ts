@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from "@/api";
+import { apiDelete, apiGet, apiPost, apiPut } from "@/api";
 import type { ApiSuccessResponse } from "@/api/types";
 import { pricingPaths } from "./paths";
 
@@ -27,6 +27,7 @@ export type PriceListDto = {
   status?: number;
   valid_from?: string | null;
   valid_to?: string | null;
+  deleted_at?: string | null;
 };
 
 export type PriceListItemDto = {
@@ -39,9 +40,12 @@ export type PriceListItemDto = {
 };
 
 export const pricingService = {
-  async list(companyId?: string): Promise<PriceListDto[]> {
+  async list(companyId?: string, opts?: { onlyTrashed?: boolean }): Promise<PriceListDto[]> {
     const envelope = await apiGet(pricingPaths.priceLists, {
-      params: companyId ? { company_id: companyId } : undefined,
+      params: {
+        ...(companyId ? { company_id: companyId } : {}),
+        ...(opts?.onlyTrashed ? { only_trashed: true } : {}),
+      },
     });
     return asArray(unwrapData(envelope));
   },
@@ -64,6 +68,31 @@ export const pricingService = {
       valid_from: payload.valid_from ?? undefined,
       valid_to: payload.valid_to ?? undefined,
     });
+    return unwrapData<PriceListDto>(envelope);
+  },
+
+  async updateList(
+    priceListId: string,
+    payload: Partial<{
+      code: string;
+      name: string;
+      currency_code: string;
+      is_default: boolean;
+      status: number;
+      valid_from: string | null;
+      valid_to: string | null;
+    }>
+  ) {
+    const envelope = await apiPut(pricingPaths.priceList(priceListId), payload);
+    return unwrapData<PriceListDto>(envelope);
+  },
+
+  async deleteList(priceListId: string): Promise<void> {
+    await apiDelete(pricingPaths.priceList(priceListId));
+  },
+
+  async restoreList(priceListId: string) {
+    const envelope = await apiPost(pricingPaths.priceListRestore(priceListId), {});
     return unwrapData<PriceListDto>(envelope);
   },
 
