@@ -12,6 +12,10 @@ export const productCatalogPaths = {
   attributes: `${PRODUCT_CATALOG_BASE}/attributes`,
   attributeValues: (attributeId: string) =>
     `${PRODUCT_CATALOG_BASE}/attributes/${attributeId}/values`,
+  attribute: (attributeId: string) =>
+    `${PRODUCT_CATALOG_BASE}/attributes/${attributeId}`,
+  attributeValue: (attributeId: string, valueId: string) =>
+    `${PRODUCT_CATALOG_BASE}/attributes/${attributeId}/values/${valueId}`,
   templateMatrix: (templateId: string) =>
     `${PRODUCT_CATALOG_BASE}/templates/${templateId}/attribute-matrix`,
   generateVariants: (templateId: string) =>
