@@ -26,6 +26,18 @@ function asArray<T>(data: T[] | { data?: T[] } | null | undefined): T[] {
   return [];
 }
 
+export type ProductVariantImageDto = {
+  product_variant_image_id: string;
+  product_variant_id?: string;
+  storage_path?: string;
+  original_name?: string | null;
+  mime_type?: string | null;
+  size_bytes?: number;
+  sort_order?: number;
+  is_primary?: boolean;
+  url?: string | null;
+};
+
 export type ProductAttributeDto = {
   product_attribute_id: string;
   created_at?: string;
@@ -219,5 +231,28 @@ export const productCatalogService = {
   ): Promise<{ created: number; skipped: number; variants?: ProductVariantDto[] }> {
     const envelope = await apiPost(productCatalogPaths.generateVariants(templateId), {});
     return unwrapData(envelope);
+  },
+
+  async listVariantImages(variantId: string): Promise<ProductVariantImageDto[]> {
+    const envelope = await apiGet(productCatalogPaths.variantImages(variantId));
+    return asArray(unwrapData(envelope));
+  },
+
+  async uploadVariantImage(variantId: string, file: File): Promise<ProductVariantImageDto> {
+    const form = new FormData();
+    form.append("image", file);
+    const envelope = await apiPost(productCatalogPaths.variantImages(variantId), form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return unwrapData<ProductVariantImageDto>(envelope);
+  },
+
+  async setVariantImagePrimary(imageId: string): Promise<ProductVariantImageDto> {
+    const envelope = await apiPost(productCatalogPaths.variantImagePrimary(imageId), {});
+    return unwrapData<ProductVariantImageDto>(envelope);
+  },
+
+  async deleteVariantImage(imageId: string): Promise<void> {
+    await apiDelete(productCatalogPaths.variantImage(imageId));
   },
 };
