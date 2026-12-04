@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, RefreshCw, Save } from "lucide-react";
+import { Loader2, RefreshCw, Save, Search } from "lucide-react";
 import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
 import type { ProductTemplateDto, ProductVariantDto } from "../types";
@@ -43,6 +43,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
   const [companyId, setCompanyId] = useState("");
   const [priceListId, setPriceListId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadingLists, setLoadingLists] = useState(false);
   const [resolving, setResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [prices, setPrices] = useState<Record<string, RowPrice>>({});
@@ -52,25 +53,33 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
   const [newListCurrency, setNewListCurrency] = useState("IRR");
   const [creatingList, setCreatingList] = useState(false);
 
+  const [onlyActive, setOnlyActive] = useState(true);
+  const [onlyMissing, setOnlyMissing] = useState(false);
+  const [skuQuery, setSkuQuery] = useState("");
+
   const activeList = useMemo(
     () => lists.find((l) => l.price_list_id === priceListId) ?? null,
     [lists, priceListId]
   );
 
-  const loadCore = useCallback(async () => {
+  const companyLabel = useMemo(
+    () => companyOpts.find((c) => c.value === companyId)?.label ?? "",
+    [companyOpts, companyId]
+  );
+
+  const loadVariantsAndCompanies = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [vs, ls, cos] = await Promise.all([
+      const [vs, cos] = await Promise.all([
         productCatalogService.listVariants(template.product_template_id),
-        pricingService.list().catch(() => [] as PriceListDto[]),
         commercialLookups.companies().catch(() => []),
       ]);
       setVariants(vs);
-      setLists(ls);
-      setCompanyOpts(cos.map((c) => ({ value: c.company_id, label: labelCompany(c) })));
-      if (!companyId && cos[0]?.company_id) setCompanyId(cos[0].company_id);
-      if (!priceListId && ls[0]?.price_list_id) setPriceListId(ls[0].price_list_id);
+      const opts = cos.map((c) => ({ value: c.company_id, label: labelCompany(c) }));
+      setCompanyOpts(opts);
+      setCompanyId((prev) => prev || opts[0]?.value || "");
+
       const init: Record<string, RowPrice> = {};
       for (const v of vs) {
         init[v.product_variant_id] = {
@@ -87,12 +96,40 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     } finally {
       setLoading(false);
     }
-  }, [template.product_template_id, companyId, priceListId]);
+  }, [template.product_template_id]);
+
+  const loadListsForCompany = useCallback(async (cid: string) => {
+    if (!cid) {
+      setLists([]);
+      setPriceListId("");
+      return;
+    }
+    setLoadingLists(true);
+    try {
+      const ls = await pricingService.list(cid);
+      // فقط لیست‌های همین شرکت (اگر API company_id برگرداند فیلتر اضافه)
+      const scoped = ls.filter((l) => !l.company_id || l.company_id === cid);
+      setLists(scoped);
+      setPriceListId((prev) => {
+        if (prev && scoped.some((l) => l.price_list_id === prev)) return prev;
+        return scoped[0]?.price_list_id ?? "";
+      });
+    } catch {
+      setLists([]);
+      setPriceListId("");
+      toast.error("بارگذاری لیست قیمت این شرکت ناموفق بود.");
+    } finally {
+      setLoadingLists(false);
+    }
+  }, []);
 
   useEffect(() => {
-    void loadCore();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [template.product_template_id]);
+    void loadVariantsAndCompanies();
+  }, [loadVariantsAndCompanies]);
+
+  useEffect(() => {
+    if (companyId) void loadListsForCompany(companyId);
+  }, [companyId, loadListsForCompany]);
 
   const resolveAll = useCallback(async () => {
     if (!companyId.trim() || !priceListId.trim() || variants.length === 0) return;
@@ -156,7 +193,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       });
       setLists((prev) => [...prev, list]);
       setPriceListId(list.price_list_id);
-      toast.success("لیست قیمت ایجاد شد.");
+      toast.success(`لیست «${list.name}» برای ${companyLabel || "شرکت انتخاب‌شده"} ایجاد شد.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "ایجاد لیست ناموفق بود.");
     } finally {
@@ -169,8 +206,12 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       toast.error("مجوز ثبت قیمت را ندارید.");
       return;
     }
-    if (!priceListId.trim()) {
-      toast.error("ابتدا یک لیست قیمت انتخاب کنید.");
+    if (!priceListId.trim() || !companyId.trim()) {
+      toast.error("شرکت و لیست قیمت را انتخاب کنید.");
+      return;
+    }
+    if (activeList?.company_id && activeList.company_id !== companyId) {
+      toast.error("این لیست متعلق به شرکت دیگری است.");
       return;
     }
     const row = prices[variantId];
@@ -196,7 +237,7 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
           currency: activeList?.currency_code ?? p[variantId]?.currency,
         },
       }));
-      toast.success("قیمت ذخیره شد.");
+      toast.success("قیمت در لیست این شرکت ذخیره شد.");
     } catch (e) {
       setPrices((p) => ({
         ...p,
@@ -205,6 +246,18 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       toast.error(e instanceof Error ? e.message : "ذخیره قیمت ناموفق بود.");
     }
   };
+
+  const visibleVariants = useMemo(() => {
+    const q = skuQuery.trim().toLowerCase();
+    return variants.filter((v) => {
+      if (onlyActive && v.is_active === false) return false;
+      const row = prices[v.product_variant_id];
+      if (onlyMissing && row?.status === "ok") return false;
+      if (!q) return true;
+      const hay = `${v.sku} ${v.name_override ?? ""} ${attrLabel(v)}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [variants, onlyActive, onlyMissing, skuQuery, prices]);
 
   if (!canView) {
     return (
@@ -227,35 +280,55 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     return (
       <div className="space-y-2">
         <p className="text-sm text-destructive">{error}</p>
-        <Button size="sm" variant="outline" onClick={() => void loadCore()}>
+        <Button size="sm" variant="outline" onClick={() => void loadVariantsAndCompanies()}>
           تلاش مجدد
         </Button>
       </div>
     );
   }
 
-  const inactiveCount = variants.filter((v) => v.is_active === false).length;
-
   return (
     <div className="space-y-5">
-      <div className="rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
-        <p className="font-medium text-foreground">کار این تب خیلی ساده است:</p>
-        <ol className="mt-2 list-decimal space-y-1 pe-5">
-          <li>شرکت و لیست قیمت را انتخاب کنید (مثلاً لیست استاندارد).</li>
-          <li>برای هر SKU عدد قیمت را بنویسید و «ذخیره» بزنید.</li>
-        </ol>
-        <p className="mt-2 text-xs">
-          محصول فعلی: <span className="font-medium text-foreground">{template.name}</span>
+      {/* سه تصمیم روی UI */}
+      <div className="space-y-2 rounded-xl border border-border/70 bg-card p-4 text-sm">
+        <p className="font-medium text-foreground">قواعد این تب (هلدینگ)</p>
+        <ul className="list-disc space-y-1.5 pe-5 text-muted-foreground">
+          <li>
+            <span className="text-foreground">کاتالوگ و SKU</span> در سطح گروه (tenant) تعریف می‌شود —
+            اینجا فقط قیمت می‌گذارید، کالا را دوباره نمی‌سازید.
+          </li>
+          <li>
+            <span className="text-foreground">قیمت</span> فقط داخل{" "}
+            <span className="text-foreground">لیست قیمت یک شرکت</span> ذخیره می‌شود. با عوض کردن شرکت،
+            لیست‌ها و قیمت‌ها عوض می‌شوند.
+          </li>
+          <li>
+            <span className="text-foreground">نمایندگی / کانال</span> اینجا قیمت پایه نمی‌گذارد؛ مسیر
+            جدا (توافق کانال) دارد.
+          </li>
+        </ul>
+        <p className="text-xs text-muted-foreground">
+          محصول: <span className="font-medium text-foreground">{template.name}</span>
+          {companyLabel ? (
+            <>
+              {" · "}شرکت قیمت‌گذار:{" "}
+              <span className="font-medium text-foreground">{companyLabel}</span>
+            </>
+          ) : null}
         </p>
       </div>
 
+      {/* انتخاب شرکت و لیست */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1.5">
-          <Label>شرکت</Label>
+          <Label>شرکت قیمت‌گذار</Label>
           <select
             className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             value={companyId}
-            onChange={(e) => setCompanyId(e.target.value)}
+            onChange={(e) => {
+              setCompanyId(e.target.value);
+              setPriceListId("");
+            }}
           >
             <option value="">انتخاب شرکت…</option>
             {companyOpts.map((o) => (
@@ -264,15 +337,19 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
               </option>
             ))}
           </select>
+          <p className="text-[11px] text-muted-foreground">
+            فقط شرکت‌هایی که در Scope شماست در این فهرست می‌آید.
+          </p>
         </div>
         <div className="space-y-1.5 sm:col-span-2">
-          <Label>لیست قیمت</Label>
+          <Label>لیست قیمت همان شرکت</Label>
           <select
             className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             value={priceListId}
+            disabled={!companyId || loadingLists}
             onChange={(e) => setPriceListId(e.target.value)}
           >
-            <option value="">انتخاب لیست…</option>
+            <option value="">{loadingLists ? "در حال بارگذاری…" : "انتخاب لیست…"}</option>
             {lists.map((l) => (
               <option key={l.price_list_id} value={l.price_list_id}>
                 {l.code} — {l.name}
@@ -280,6 +357,9 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
               </option>
             ))}
           </select>
+          <p className="text-[11px] text-muted-foreground">
+            قیمت‌هایی که ذخیره می‌کنید فقط به این لیست و این شرکت تعلق دارند.
+          </p>
         </div>
         <div className="flex items-end">
           <Button
@@ -291,42 +371,121 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
             onClick={() => void resolveAll()}
           >
             {resolving ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            بارگذاری قیمت‌ها
+            بارگذاری قیمت‌های لیست
           </Button>
         </div>
       </div>
 
-      {lists.length === 0 ? (
-        <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-card p-4">
-          <p className="text-sm font-medium">هنوز لیست قیمت ندارید</p>
-          <p className="text-xs text-muted-foreground">یک لیست بسازید تا بتوانید قیمت SKUها را ذخیره کنید.</p>
+      {/* ایجاد لیست برای شرکت انتخاب‌شده */}
+      {companyId && lists.length === 0 && !loadingLists ? (
+        <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-muted/10 p-4">
+          <p className="text-sm font-medium">این شرکت هنوز لیست قیمت ندارد</p>
+          <p className="text-xs text-muted-foreground">
+            یک لیست برای <span className="font-medium text-foreground">{companyLabel}</span> بسازید.
+            شرکت‌های دیگر این لیست را مالک نیستند.
+          </p>
           {canManage ? (
             <div className="grid gap-2 sm:grid-cols-4">
-              <Input placeholder="کد (مثلاً STD)" value={newListCode} onChange={(e) => setNewListCode(e.target.value)} />
-              <Input placeholder="نام" value={newListName} onChange={(e) => setNewListName(e.target.value)} />
-              <Input placeholder="ارز" value={newListCurrency} onChange={(e) => setNewListCurrency(e.target.value)} />
-              <Button type="button" size="sm" disabled={creatingList || !companyId} onClick={() => void onCreateList()}>
-                {creatingList ? "…" : "ایجاد لیست"}
+              <Input
+                placeholder="کد (مثلاً STD)"
+                value={newListCode}
+                onChange={(e) => setNewListCode(e.target.value)}
+              />
+              <Input
+                placeholder="نام"
+                value={newListName}
+                onChange={(e) => setNewListName(e.target.value)}
+              />
+              <Input
+                placeholder="ارز"
+                value={newListCurrency}
+                onChange={(e) => setNewListCurrency(e.target.value)}
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={creatingList}
+                onClick={() => void onCreateList()}
+              >
+                {creatingList ? "…" : "ایجاد لیست برای این شرکت"}
               </Button>
             </div>
-          ) : null}
+          ) : (
+            <p className="text-xs text-muted-foreground">مجوز ایجاد لیست را ندارید.</p>
+          )}
         </div>
       ) : null}
 
+      {companyId && lists.length > 0 && canManage ? (
+        <details className="rounded-lg border border-border/50 px-3 py-2 text-sm">
+          <summary className="cursor-pointer text-muted-foreground">لیست قیمت جدید برای همین شرکت</summary>
+          <div className="mt-3 grid gap-2 sm:grid-cols-4">
+            <Input
+              placeholder="کد"
+              value={newListCode}
+              onChange={(e) => setNewListCode(e.target.value)}
+            />
+            <Input
+              placeholder="نام"
+              value={newListName}
+              onChange={(e) => setNewListName(e.target.value)}
+            />
+            <Input
+              placeholder="ارز"
+              value={newListCurrency}
+              onChange={(e) => setNewListCurrency(e.target.value)}
+            />
+            <Button type="button" size="sm" disabled={creatingList} onClick={() => void onCreateList()}>
+              {creatingList ? "…" : "ایجاد"}
+            </Button>
+          </div>
+        </details>
+      ) : null}
+
+      {/* فیلتر جدول SKU */}
       {variants.length === 0 ? (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">
-          <p className="font-medium text-foreground">برای این محصول هنوز هیچ واحد فروشی (SKU) ثبت نشده.</p>
+          <p className="font-medium text-foreground">SKUای برای این محصول نیست.</p>
           <p className="mt-1 text-muted-foreground">
-            بروید تب <span className="font-medium">«واحدهای فروش»</span> → ثبت دستی یا تولید از ویژگی‌ها. بعد اینجا برگردید و قیمت بگذارید.
+            ابتدا در تب «واحدهای فروش» واحد بسازید؛ بعد اینجا فقط برای شرکت و لیست انتخاب‌شده قیمت
+            بگذارید.
           </p>
         </div>
       ) : (
         <>
-          {inactiveCount > 0 ? (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
-              {toFaDigits(String(inactiveCount))} واحد فروش غیرفعال هم در جدول آمده‌اند؛ می‌توانید قیمت بگذارید یا در تب واحدهای فروش فعالشان کنید.
-            </p>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute start-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="h-8 ps-8"
+                placeholder="جستجوی SKU یا ویژگی…"
+                value={skuQuery}
+                onChange={(e) => setSkuQuery(e.target.value)}
+              />
+            </div>
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                className="rounded border-input"
+                checked={onlyActive}
+                onChange={(e) => setOnlyActive(e.target.checked)}
+              />
+              فقط فعال
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                className="rounded border-input"
+                checked={onlyMissing}
+                onChange={(e) => setOnlyMissing(e.target.checked)}
+              />
+              فقط بدون قیمت در این لیست
+            </label>
+            <span className="text-xs text-muted-foreground">
+              نمایش {toFaDigits(String(visibleVariants.length))} از {toFaDigits(String(variants.length))}
+            </span>
+          </div>
+
           <div className="overflow-x-auto rounded-xl border border-border/70">
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-muted/40 text-muted-foreground">
@@ -335,98 +494,116 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
                   <th className="px-3 py-2.5 font-medium">نام</th>
                   <th className="px-3 py-2.5 font-medium">ویژگی‌ها</th>
                   <th className="px-3 py-2.5 font-medium">وضعیت واحد</th>
-                  <th className="px-3 py-2.5 font-medium">وضعیت قیمت</th>
+                  <th className="px-3 py-2.5 font-medium">قیمت در این لیست</th>
                   <th className="px-3 py-2.5 font-medium">قیمت واحد</th>
                   <th className="px-3 py-2.5 font-medium">عملیات</th>
                 </tr>
               </thead>
               <tbody>
-                {variants.map((v) => {
-                  const row = prices[v.product_variant_id] ?? {
-                    input: "",
-                    resolved: null,
-                    currency: null,
-                    saving: false,
-                    status: "empty" as const,
-                  };
-                  const inactive = v.is_active === false;
-                  return (
-                    <tr
-                      key={v.product_variant_id}
-                      className={cn("border-t border-border/60", inactive && "bg-muted/20 text-muted-foreground")}
-                    >
-                      <td className="px-3 py-2 font-mono text-xs">{v.sku}</td>
-                      <td className="px-3 py-2">{v.name_override || template.name}</td>
-                      <td className="px-3 py-2 text-xs">{attrLabel(v)}</td>
-                      <td className="px-3 py-2">
-                        {inactive ? (
-                          <StatusChip tone="neutral">غیرفعال</StatusChip>
-                        ) : (
-                          <StatusChip tone="success">فعال</StatusChip>
+                {visibleVariants.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
+                      با فیلتر فعلی ردیفی نیست.
+                    </td>
+                  </tr>
+                ) : (
+                  visibleVariants.map((v) => {
+                    const row = prices[v.product_variant_id] ?? {
+                      input: "",
+                      resolved: null,
+                      currency: null,
+                      saving: false,
+                      status: "empty" as const,
+                    };
+                    const inactive = v.is_active === false;
+                    return (
+                      <tr
+                        key={v.product_variant_id}
+                        className={cn(
+                          "border-t border-border/60",
+                          inactive && "bg-muted/20 text-muted-foreground"
                         )}
-                      </td>
-                      <td className="px-3 py-2">
-                        {row.status === "ok" ? (
-                          <StatusChip tone="success">ثبت‌شده</StatusChip>
-                        ) : row.status === "missing" ? (
-                          <StatusChip tone="warning">بدون قیمت</StatusChip>
-                        ) : row.status === "error" ? (
-                          <StatusChip tone="danger">خطا</StatusChip>
-                        ) : (
-                          <StatusChip tone="neutral">—</StatusChip>
-                        )}
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="flex max-w-[160px] items-center gap-1">
-                          <Input
-                            type="number"
-                            min={0}
-                            step="any"
-                            className="h-8"
-                            disabled={!canManage || !priceListId}
-                            value={row.input}
-                            onChange={(e) =>
-                              setPrices((p) => ({
-                                ...p,
-                                [v.product_variant_id]: { ...row, input: e.target.value },
-                              }))
-                            }
-                          />
-                          <span className="text-[10px] text-muted-foreground">
-                            {row.currency || activeList?.currency_code || ""}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          className="h-8 gap-1"
-                          disabled={!canManage || row.saving || !priceListId}
-                          onClick={() => void saveRow(v.product_variant_id)}
-                        >
-                          {row.saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                          ذخیره
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                      >
+                        <td className="px-3 py-2 font-mono text-xs">{v.sku}</td>
+                        <td className="px-3 py-2">{v.name_override || template.name}</td>
+                        <td className="px-3 py-2 text-xs">{attrLabel(v)}</td>
+                        <td className="px-3 py-2">
+                          {inactive ? (
+                            <StatusChip tone="neutral">غیرفعال</StatusChip>
+                          ) : (
+                            <StatusChip tone="success">فعال</StatusChip>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          {row.status === "ok" ? (
+                            <StatusChip tone="success">ثبت در لیست</StatusChip>
+                          ) : row.status === "missing" ? (
+                            <StatusChip tone="warning">بدون قیمت</StatusChip>
+                          ) : row.status === "error" ? (
+                            <StatusChip tone="danger">خطا</StatusChip>
+                          ) : (
+                            <StatusChip tone="neutral">—</StatusChip>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex max-w-[160px] items-center gap-1">
+                            <Input
+                              type="number"
+                              min={0}
+                              step="any"
+                              className="h-8"
+                              disabled={!canManage || !priceListId || !companyId}
+                              value={row.input}
+                              onChange={(e) =>
+                                setPrices((p) => ({
+                                  ...p,
+                                  [v.product_variant_id]: { ...row, input: e.target.value },
+                                }))
+                              }
+                            />
+                            <span className="text-[10px] text-muted-foreground">
+                              {row.currency || activeList?.currency_code || ""}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            className="h-8 gap-1"
+                            disabled={!canManage || row.saving || !priceListId || !companyId}
+                            onClick={() => void saveRow(v.product_variant_id)}
+                          >
+                            {row.saving ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Save className="h-3.5 w-3.5" />
+                            )}
+                            ذخیره در لیست
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
+
+          <p className="text-xs text-muted-foreground">
+            لازم نیست برای همه ردیف‌ها قیمت بگذارید — فقط SKUهایی که این شرکت می‌فروشد.
+            {activeList ? (
+              <>
+                {" "}لیست فعال:{" "}
+                <span className="font-medium text-foreground">
+                  {activeList.code} — {activeList.name}
+                </span>
+              </>
+            ) : null}
+          </p>
         </>
       )}
-
-      <p className="text-xs text-muted-foreground">
-        تعداد واحد فروش: {toFaDigits(String(variants.length))}
-        {activeList ? (
-          <>
-            {" · "}لیست: <span className="font-medium text-foreground">{activeList.name}</span>
-          </>
-        ) : null}
-      </p>
     </div>
   );
 }
