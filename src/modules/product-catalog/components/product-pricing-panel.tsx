@@ -13,7 +13,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { StatusChip } from "@/shared/components/data-display/status-chip";
-import { toFaDigits } from "@/shared/lib/utils";
+import { cn, toFaDigits } from "@/shared/lib/utils";
 
 const PERM_VIEW = "pricing.list.view";
 const PERM_MANAGE = "pricing.list.manage";
@@ -66,7 +66,8 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
         pricingService.list().catch(() => [] as PriceListDto[]),
         commercialLookups.companies().catch(() => []),
       ]);
-      setVariants(vs.filter((v) => v.is_active !== false));
+      // همه SKUها (فعال و غیرفعال) — قبلاً فقط فعال فیلتر می‌شد و تب خالی به نظر می‌رسید
+      setVariants(vs);
       setLists(ls);
       setCompanyOpts(cos.map((c) => ({ value: c.company_id, label: labelCompany(c) })));
       if (!companyId && cos[0]?.company_id) {
@@ -116,7 +117,8 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
           next[id] = {
             input: Number.isFinite(unit) ? String(unit) : next[id]?.input ?? "",
             resolved: Number.isFinite(unit) ? unit : null,
-            currency: (r as { currency_code?: string }).currency_code ?? activeList?.currency_code ?? null,
+            currency:
+              (r as { currency_code?: string }).currency_code ?? activeList?.currency_code ?? null,
             saving: false,
             status: Number.isFinite(unit) ? "ok" : "missing",
           };
@@ -139,7 +141,6 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     if (companyId && priceListId && variants.length > 0) {
       void resolveAll();
     }
-    // only when list/company changes after load
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyId, priceListId, variants.length]);
 
@@ -243,13 +244,19 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
     );
   }
 
+  const inactiveCount = variants.filter((v) => v.is_active === false).length;
+
   return (
     <div className="space-y-5">
-      <div className="rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
-        قیمت روی <span className="font-medium text-foreground">هر واحد فروش (SKU)</span> و داخل{" "}
-        <span className="font-medium text-foreground">لیست قیمت</span> ثبت می‌شود — نه روی خود قالب
-        محصول. برای همین محصول:{" "}
-        <span className="font-medium text-foreground">{template.name}</span>
+      <div className="rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+        <p className="font-medium text-foreground">کار این تب خیلی ساده است:</p>
+        <ol className="mt-2 list-decimal space-y-1 pe-5">
+          <li>شرکت و لیست قیمت را انتخاب کنید (مثلاً لیست استاندارد).</li>
+          <li>برای هر SKU عدد قیمت را بنویسید و «ذخیره» بزنید.</li>
+        </ol>
+        <p className="mt-2 text-xs">
+          محصول فعلی: <span className="font-medium text-foreground">{template.name}</span>
+        </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -299,12 +306,10 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
         </div>
       </div>
 
-      {lists.length === 0 || !priceListId ? (
+      {lists.length === 0 ? (
         <div className="space-y-3 rounded-xl border border-dashed border-border/80 bg-card p-4">
-          <p className="text-sm font-medium">لیست قیمت برای شروع</p>
-          <p className="text-xs text-muted-foreground">
-            هنوز لیستی انتخاب نشده. یک لیست بسازید یا از بالا یکی را انتخاب کنید.
-          </p>
+          <p className="text-sm font-medium">هنوز لیست قیمت ندارید</p>
+          <p className="text-xs text-muted-foreground">یک لیست بسازید تا بتوانید قیمت SKUها را ذخیره کنید.</p>
           {canManage ? (
             <div className="grid gap-2 sm:grid-cols-4">
               <Input
@@ -336,106 +341,128 @@ export function ProductPricingPanel({ template }: { template: ProductTemplateDto
       ) : null}
 
       {variants.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          واحد فروشی برای این محصول نیست. ابتدا در تب «واحدهای فروش» SKU بسازید.
-        </p>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/70">
-          <table className="w-full min-w-[720px] text-sm">
-            <thead className="bg-muted/40 text-muted-foreground">
-              <tr className="text-right">
-                <th className="px-3 py-2.5 font-medium">SKU</th>
-                <th className="px-3 py-2.5 font-medium">نام</th>
-                <th className="px-3 py-2.5 font-medium">ویژگی‌ها</th>
-                <th className="px-3 py-2.5 font-medium">وضعیت قیمت</th>
-                <th className="px-3 py-2.5 font-medium">قیمت واحد</th>
-                <th className="px-3 py-2.5 font-medium">عملیات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {variants.map((v) => {
-                const row = prices[v.product_variant_id] ?? {
-                  input: "",
-                  resolved: null,
-                  currency: null,
-                  saving: false,
-                  status: "empty" as const,
-                };
-                return (
-                  <tr key={v.product_variant_id} className="border-t border-border/60">
-                    <td className="px-3 py-2 font-mono text-xs">{v.sku}</td>
-                    <td className="px-3 py-2">{v.name_override || template.name}</td>
-                    <td className="px-3 py-2 text-xs text-muted-foreground">{attrLabel(v)}</td>
-                    <td className="px-3 py-2">
-                      {row.status === "ok" ? (
-                        <StatusChip tone="success">ثبت‌شده</StatusChip>
-                      ) : row.status === "missing" ? (
-                        <StatusChip tone="warning">بدون قیمت</StatusChip>
-                      ) : row.status === "error" ? (
-                        <StatusChip tone="danger">خطا</StatusChip>
-                      ) : (
-                        <StatusChip tone="neutral">—</StatusChip>
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex max-w-[160px] items-center gap-1">
-                        <Input
-                          type="number"
-                          min={0}
-                          step="any"
-                          className="h-8"
-                          disabled={!canManage || !priceListId}
-                          value={row.input}
-                          onChange={(e) =>
-                            setPrices((p) => ({
-                              ...p,
-                              [v.product_variant_id]: {
-                                ...row,
-                                input: e.target.value,
-                              },
-                            }))
-                          }
-                        />
-                        <span className="text-[10px] text-muted-foreground">
-                          {row.currency || activeList?.currency_code || ""}
-                        </span>
-                      </div>
-                      {row.resolved != null ? (
-                        <p className="mt-0.5 text-[10px] text-muted-foreground">
-                          resolve: {toFaDigits(String(row.resolved))}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        className="h-8 gap-1"
-                        disabled={!canManage || row.saving || !priceListId}
-                        onClick={() => void saveRow(v.product_variant_id)}
-                      >
-                        {row.saving ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Save className="h-3.5 w-3.5" />
-                        )}
-                        ذخیره
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm">
+          <p className="font-medium text-foreground">برای این محصول هنوز هیچ واحد فروشی (SKU) ثبت نشده.</p>
+          <p className="mt-1 text-muted-foreground">
+            بروید تب <span className="font-medium">«واحدهای فروش»</span> → ثبت دستی یا تولید از ویژگی‌ها.
+            بعد اینجا برگردید و قیمت بگذارید.
+          </p>
         </div>
+      ) : (
+        <>
+          {inactiveCount > 0 ? (
+            <p className="text-xs text-amber-700 dark:text-amber-400">
+              {toFaDigits(String(inactiveCount))} واحد فروش غیرفعال هم در جدول آمده‌اند؛ می‌توانید برایشان قیمت
+              بگذارید یا در تب واحدهای فروش دوباره فعالشان کنید.
+            </p>
+          ) : null}
+          <div className="overflow-x-auto rounded-xl border border-border/70">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className="bg-muted/40 text-muted-foreground">
+                <tr className="text-right">
+                  <th className="px-3 py-2.5 font-medium">SKU</th>
+                  <th className="px-3 py-2.5 font-medium">نام</th>
+                  <th className="px-3 py-2.5 font-medium">ویژگی‌ها</th>
+                  <th className="px-3 py-2.5 font-medium">SKU</th>
+                  <th className="px-3 py-2.5 font-medium">وضعیت قیمت</th>
+                  <th className="px-3 py-2.5 font-medium">قیمت واحد</th>
+                  <th className="px-3 py-2.5 font-medium">عملیات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {variants.map((v) => {
+                  const row = prices[v.product_variant_id] ?? {
+                    input: "",
+                    resolved: null,
+                    currency: null,
+                    saving: false,
+                    status: "empty" as const,
+                  };
+                  const inactive = v.is_active === false;
+                  return (
+                    <tr
+                      key={v.product_variant_id}
+                      className={cn(
+                        "border-t border-border/60",
+                        inactive && "bg-muted/20 text-muted-foreground"
+                      )}
+                    >
+                      <td className="px-3 py-2 font-mono text-xs">{v.sku}</td>
+                      <td className="px-3 py-2">{v.name_override || template.name}</td>
+                      <td className="px-3 py-2 text-xs">{attrLabel(v)}</td>
+                      <td className="px-3 py-2">
+                        {inactive ? (
+                          <StatusChip tone="neutral">غیرفعال</StatusChip>
+                        ) : (
+                          <StatusChip tone="success">فعال</StatusChip>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        {row.status === "ok" ? (
+                          <StatusChip tone="success">ثبت‌شده</StatusChip>
+                        ) : row.status === "missing" ? (
+                          <StatusChip tone="warning">بدون قیمت</StatusChip>
+                        ) : row.status === "error" ? (
+                          <StatusChip tone="danger">خطا</StatusChip>
+                        ) : (
+                          <StatusChip tone="neutral">—</StatusChip>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex max-w-[160px] items-center gap-1">
+                          <Input
+                            type="number"
+                            min={0}
+                            step="any"
+                            className="h-8"
+                            disabled={!canManage || !priceListId}
+                            value={row.input}
+                            onChange={(e) =>
+                              setPrices((p) => ({
+                                ...p,
+                                [v.product_variant_id]: {
+                                  ...row,
+                                  input: e.target.value,
+                                },
+                              }))
+                            }
+                          />
+                          <span className="text-[10px] text-muted-foreground">
+                            {row.currency || activeList?.currency_code || ""}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          className="h-8 gap-1"
+                          disabled={!canManage || row.saving || !priceListId}
+                          onClick={() => void saveRow(v.product_variant_id)}
+                        >
+                          {row.saving ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Save className="h-3.5 w-3.5" />
+                          )}
+                          ذخیره
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <p className="text-xs text-muted-foreground">
         تعداد واحد فروش: {toFaDigits(String(variants.length))}
         {activeList ? (
           <>
-            {" · "}لیست فعال: <span className="font-medium text-foreground">{activeList.name}</span>
+            {" · "}لیست: <span className="font-medium text-foreground">{activeList.name}</span>
           </>
         ) : null}
       </p>
