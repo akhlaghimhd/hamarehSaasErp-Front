@@ -121,11 +121,13 @@ export const productCatalogService = {
 
   async listVariants(
     productTemplateId?: string,
-    opts?: { onlyTrashed?: boolean }
+    opts?: { onlyTrashed?: boolean; withAttributes?: boolean }
   ): Promise<ProductVariantDto[]> {
     const params: Record<string, string | boolean> = {};
     if (productTemplateId) params.product_template_id = productTemplateId;
     if (opts?.onlyTrashed) params.only_trashed = true;
+    // Default true on backend; pricing tab should pass false to skip attribute payload
+    if (opts?.withAttributes === false) params.with_attributes = false;
     const envelope = await apiGet(productCatalogPaths.variants, {
       params: Object.keys(params).length ? params : undefined,
     });
