@@ -1,14 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ComponentType } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { productCatalogService } from "../services/product-catalog-service";
-import { VariantsPanel } from "../components/variants-panel";
-import { AttributeMatrixPanel } from "../components/attribute-matrix-panel";
-import { ProductPricingPanel } from "../components/product-pricing-panel";
 import { PRODUCT_KIND_OPTIONS } from "../lib/product-kind";
 import { getProductFocusId, PRODUCT_LIST_HREF } from "../lib/product-focus";
 import { lifecycleLabel, type ProductCategoryDto, type ProductTemplateDto } from "../types";
@@ -42,6 +40,33 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "variants", label: "واحدهای فروش" },
   { id: "pricing", label: "قیمت" },
 ];
+
+function TabPanelSkeleton() {
+  return (
+    <div className="space-y-3 rounded-xl border border-border/70 bg-card p-5">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-32 w-full" />
+    </div>
+  );
+}
+
+const AttributeMatrixPanel = dynamic(
+  () =>
+    import("../components/attribute-matrix-panel").then((m) => m.AttributeMatrixPanel),
+  { ssr: false, loading: () => <TabPanelSkeleton /> }
+);
+
+const VariantsPanel = dynamic(
+  () => import("../components/variants-panel").then((m) => m.VariantsPanel),
+  { ssr: false, loading: () => <TabPanelSkeleton /> }
+);
+
+const ProductPricingPanel = dynamic(
+  () =>
+    import("../components/product-pricing-panel").then((m) => m.ProductPricingPanel),
+  { ssr: false, loading: () => <TabPanelSkeleton /> }
+);
 
 export function ProductDetailPage() {
   const router = useRouter();
