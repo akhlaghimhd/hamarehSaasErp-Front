@@ -141,21 +141,29 @@ export interface TrialBalanceRow {
 }
 
 export interface ProfitAndLossDto {
-  revenue: string;
-  expense: string;
-  net: string;
+  revenue?: string;
+  expense?: string;
+  net?: string;
+  total_revenue?: string | number;
+  total_expense?: string | number;
+  net_income?: string | number;
 }
 
 export interface BalanceSheetDto {
-  assets: string;
-  liabilities: string;
-  equity: string;
+  assets?: string;
+  liabilities?: string;
+  equity?: string;
+  total_assets?: string | number;
+  total_liabilities?: string | number;
+  total_equity?: string | number;
+  total_liabilities_equity?: string | number;
 }
 
 export interface CashAccountDto {
   cash_account_id: string;
   company_id: string;
   name: string;
+  code?: string;
   account_id?: string | null;
   currency_code?: string;
   is_active?: boolean;
@@ -169,6 +177,11 @@ export interface TreasuryDocumentDto {
   amount: number | string;
   status: string;
   description?: string | null;
+  cash_account_id?: string;
+  document_number?: string | null;
+  counterparty_name?: string | null;
+  currency_code?: string | null;
+  reference?: string | null;
 }
 
 export interface ChequeDto {
@@ -191,12 +204,19 @@ export interface ChequeDto {
 export interface OpenItemDto {
   open_item_id: string;
   company_id: string;
-  partner_type: string;
-  partner_id: string;
+  partner_type?: string;
+  partner_id?: string;
   original_amount: number | string;
   open_amount: number | string;
   document_date: string;
   due_date?: string | null;
+  status?: string;
+  side?: string;
+  counterparty_name?: string | null;
+  party_name?: string | null;
+  document_number?: string | null;
+  document_type?: string | null;
+  description?: string | null;
 }
 
 export interface BankStatementDto {
@@ -207,8 +227,10 @@ export interface BankStatementDto {
 }
 
 export interface TaxRateConfigDto {
-  tax_rate_id: string;
+  tax_rate_id?: string;
+  tax_rate_config_id?: string;
   tax_code: string;
+  name?: string | null;
   rate_percent: number | string;
   valid_from: string;
   valid_to?: string | null;
