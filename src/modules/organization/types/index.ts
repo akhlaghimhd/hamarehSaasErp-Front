@@ -99,6 +99,7 @@ export type BranchDto = {
   supports_receiving?: boolean;
   is_manufacturing_site?: boolean;
   created_at?: string | null;
+  deleted_at?: string | null;
   company?: { company_id?: string; name?: string; legal_name?: string | null } | null;
 };
 
@@ -112,6 +113,7 @@ export type DepartmentDto = {
   manager_user_id?: string | null;
   is_active?: boolean;
   created_at?: string | null;
+  deleted_at?: string | null;
   branch?: { branch_id?: string; name?: string; code?: string } | null;
   company?: { company_id?: string; name?: string; legal_name?: string | null } | null;
 };
@@ -175,15 +177,17 @@ export type CreateDepartmentPayload = {
   name: string;
   is_active?: boolean;
   parent_department_id?: string | null;
+  manager_user_id?: string | null;
 };
 
 export type UpdateDepartmentPayload = {
-  code?: string;
-  name?: string;
+  code: string;
+  name: string;
   is_active?: boolean;
   branch_id?: string | null;
   parent_department_id?: string | null;
   company_id?: string | null;
+  manager_user_id?: string | null;
   row_version?: number;
 };
 export const ENTITY_KIND_LABELS: Record<string, string> = {

@@ -72,3 +72,11 @@ export function toJalaliDisplay(isoDate?: string | null): string {
       .replace(/\d/g, (d) => fa[Number(d)]);
   return `${toFa(jy, 4)}/${toFa(jm)}/${toFa(jd)}`;
 }
+
+export const ADDRESS_STATUS_LABELS: Record<string, string> = {
+  active: "فعال",
+  inactive: "غیرفعال",
+  primary: "اصلی",
+  verified: "تأییدشده",
+  pending: "در انتظار",
+};

@@ -18,12 +18,12 @@ import { privilegedAccessService } from "../services/privileged-access-service";
 import { tenantUserService } from "../services/tenant-user-service";
 import type { TenantUserDto } from "../types";
 
-const DURATION_PRESETS = [
+const DURATION_PRESETS: Array<{ minutes: number; label: string; hint?: string }> = [
   { minutes: 60, label: "۱ ساعت" },
   { minutes: 480, label: "۸ ساعت", hint: "یک روز کاری" },
   { minutes: 10080, label: "۷ روز" },
   { minutes: 43200, label: "۳۰ روز", hint: "یک ماه" },
-] as const;
+];
 
 function shortId(id?: string | null): string {
   if (!id) return "—";

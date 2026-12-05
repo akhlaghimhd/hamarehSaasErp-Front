@@ -57,7 +57,8 @@ type Props = {
   onCreated?: () => void;
 };
 
-type RoleNode = RoleDto & {
+type RoleNode = Omit<RoleDto, "name" | "children"> & {
+  name?: string;
   parent_role_id?: string | null;
   children: RoleNode[];
 };
