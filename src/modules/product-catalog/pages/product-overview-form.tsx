@@ -116,7 +116,7 @@ export function formFromRow(row: ProductTemplateDto): FormState {
     lifecycleStatus: row.lifecycle_status ?? 1,
     fulfillment: row.default_fulfillment_profile ?? d.fulfillment,
     isStockable: row.is_stockable ?? d.isStockable,
-    isSellable: row.is_sellable ?? row.is_saleable ?? d.isSellable,
+    isSellable: row.is_sellable ?? d.isSellable,
     isPurchasable: row.is_purchasable ?? d.isPurchasable,
     isManufacturable: row.is_manufacturable ?? d.isManufacturable,
     isService: row.is_service ?? d.isService,
