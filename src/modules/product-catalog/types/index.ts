@@ -26,6 +26,9 @@ export type ProductTemplateDto = {
   tax_category_code?: string | null;
   default_fulfillment_profile?: number | null;
   is_active?: boolean;
+  /** Optimistic concurrency token from API. */
+  row_version?: number;
+  variants_count?: number;
   created_at?: string;
   category?: ProductCategoryDto | null;
   variants?: ProductVariantDto[];
@@ -53,6 +56,7 @@ export type ProductVariantDto = {
   order_multiple?: number | string | null;
   notes?: string | null;
   image_url?: string | null;
+  row_version?: number;
   created_at?: string;
   attribute_values?: Array<{
     product_attribute_id: string;
@@ -88,7 +92,11 @@ export type CreateProductTemplatePayload = {
 
 export type UpdateProductTemplatePayload = Partial<
   Omit<CreateProductTemplatePayload, "create_default_variant" | "default_sku">
-> & { description?: string | null };
+> & {
+  description?: string | null;
+  /** When set, backend returns 409 if it no longer matches. */
+  row_version?: number;
+};
 
 export type CreateProductVariantPayload = {
   sku: string;
@@ -116,7 +124,9 @@ export type CreateProductVariantPayload = {
   }>;
 };
 
-export type UpdateProductVariantPayload = Partial<CreateProductVariantPayload>;
+export type UpdateProductVariantPayload = Partial<CreateProductVariantPayload> & {
+  row_version?: number;
+};
 
 export function lifecycleLabel(status?: number): {
   label: string;
