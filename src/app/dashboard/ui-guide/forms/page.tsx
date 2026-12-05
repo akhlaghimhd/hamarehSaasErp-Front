@@ -323,7 +323,7 @@ type EditFields = {
   supplier: string;
 };
 
-const TRACKED_KEYS: (keyof EditFields)[] = [
+const TRACKED_KEYS = [
   "code",
   "name",
   "group",
@@ -332,7 +332,20 @@ const TRACKED_KEYS: (keyof EditFields)[] = [
   "minStock",
   "barcode",
   "supplier",
-];
+] as const;
+
+type TrackedKey = (typeof TRACKED_KEYS)[number];
+
+const TRACKED_LABELS: Record<TrackedKey, string> = {
+  code: "کد",
+  name: "نام",
+  group: "گروه",
+  warehouse: "انبار",
+  unit: "واحد",
+  minStock: "حداقل موجودی",
+  barcode: "بارکد",
+  supplier: "تأمین‌کننده",
+};
 
 const EDIT_BASELINE: EditFields = {
   code: "ITM-100",
@@ -948,18 +961,7 @@ export default function FormsGuidePage() {
               {TRACKED_KEYS.map((key) => (
                 <TrackedField
                   key={key}
-                  label={
-                    {
-                      code: "کد",
-                      name: "نام",
-                      group: "گروه",
-                      warehouse: "انبار",
-                      unit: "واحد",
-                      minStock: "حداقل موجودی",
-                      barcode: "بارکد",
-                      supplier: "تأمین‌کننده",
-                    }[key]
-                  }
+                  label={TRACKED_LABELS[key]}
                   value={editVals[key]}
                   baseline={EDIT_BASELINE[key]}
                   onChange={(v) => setEditField(key, v)}
