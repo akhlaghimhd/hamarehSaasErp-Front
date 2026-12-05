@@ -790,7 +790,7 @@ export function ProductTemplatesListPage() {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="h-9 shrink-0"`n                  disabled={creatingCat}
+                  disabled={creatingCat}
                   onClick={() => void onCreateInlineCategory()}
                 >
                   {creatingCat ? <Loader2 className="h-4 w-4 animate-spin" /> : "ایجاد"}
