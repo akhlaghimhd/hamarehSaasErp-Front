@@ -95,7 +95,7 @@ function ShamsiDateField({
   onChange,
   required,
 }: {
-  label: string;
+  label: string | undefined;
   value: string;
   onChange: (v: string) => void;
   required?: boolean;
@@ -354,7 +354,7 @@ function TrackedField({
   onRestore,
   numeric,
 }: {
-  label: string;
+  label: string | undefined;
   value: string;
   baseline: string;
   onChange: (v: string) => void;
@@ -365,7 +365,7 @@ function TrackedField({
 
   return (
     <div className="space-y-1">
-      <Label>{label}</Label>
+      <Label>{label ?? ""}</Label>
       <div className="relative">
         <Input
           value={value}
