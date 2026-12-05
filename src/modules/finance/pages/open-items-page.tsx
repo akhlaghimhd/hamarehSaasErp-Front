@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,10 +37,10 @@ import {
 } from "@/shared/lib/utils";
 
 const statusFa: Record<string, string> = {
-  OPEN: "باز",
-  PARTIAL: "نیمه‌تسویه",
-  CLOSED: "تسویه",
-  CANCELLED: "ابطال",
+  OPEN: "ط¨ط§ط²",
+  PARTIAL: "ظ†غŒظ…ظ‡â€Œطھط³ظˆغŒظ‡",
+  CLOSED: "طھط³ظˆغŒظ‡",
+  CANCELLED: "ط§ط¨ط·ط§ظ„",
 };
 
 const statusChip: Record<string, string> = {
@@ -85,7 +85,7 @@ type OpenRow = OpenItemDto & {
 };
 
 function partyName(r: OpenRow): string {
-  return r.counterparty_name || r.party_name || "—";
+  return r.counterparty_name || r.party_name || "â€”";
 }
 
 export function OpenItemsPage() {
@@ -200,20 +200,20 @@ export function OpenItemsPage() {
   async function saveForm() {
     setFormError(null);
     if (!effectiveCompany) {
-      setFormError("شرکت را انتخاب کنید.");
+      setFormError("ط´ط±ع©طھ ط±ط§ ط§ظ†طھط®ط§ط¨ ع©ظ†غŒط¯.");
       return;
     }
     if (!counterparty.trim()) {
-      setFormError("نام طرف حساب الزامی است.");
+      setFormError("ظ†ط§ظ… ط·ط±ظپ ط­ط³ط§ط¨ ط§ظ„ط²ط§ظ…غŒ ط§ط³طھ.");
       return;
     }
     if (!documentDate) {
-      setFormError("تاریخ سند الزامی است.");
+      setFormError("طھط§ط±غŒط® ط³ظ†ط¯ ط§ظ„ط²ط§ظ…غŒ ط§ط³طھ.");
       return;
     }
     const amt = parseAmount(amount);
     if (amt <= 0) {
-      setFormError("مبلغ باید بزرگ‌تر از صفر باشد.");
+      setFormError("ظ…ط¨ظ„ط؛ ط¨ط§غŒط¯ ط¨ط²ط±ع¯â€Œطھط± ط§ط² طµظپط± ط¨ط§ط´ط¯.");
       return;
     }
     try {
@@ -230,8 +230,8 @@ export function OpenItemsPage() {
       });
       setMsg(
         side === "AR"
-          ? "فاکتور فروش (بدهکار) ثبت شد."
-          : "فاکتور خرید (بستانکار) ثبت شد."
+          ? "ظپط§ع©طھظˆط± ظپط±ظˆط´ (ط¨ط¯ظ‡ع©ط§ط±) ط«ط¨طھ ط´ط¯."
+          : "ظپط§ع©طھظˆط± ط®ط±غŒط¯ (ط¨ط³طھط§ظ†ع©ط§ط±) ط«ط¨طھ ط´ط¯."
       );
       setFormOpen(false);
     } catch (e) {
@@ -240,7 +240,7 @@ export function OpenItemsPage() {
           ? e.message
           : e instanceof Error
             ? e.message
-            : "ذخیره ناموفق بود"
+            : "ط°ط®غŒط±ظ‡ ظ†ط§ظ…ظˆظپظ‚ ط¨ظˆط¯"
       );
     }
   }
@@ -251,11 +251,11 @@ export function OpenItemsPage() {
     const amt = parseAmount(allocAmount);
     const open = Number(allocTarget.open_amount || 0);
     if (amt <= 0) {
-      setAllocError("مبلغ تخصیص باید بزرگ‌تر از صفر باشد.");
+      setAllocError("ظ…ط¨ظ„ط؛ طھط®طµغŒطµ ط¨ط§غŒط¯ ط¨ط²ط±ع¯â€Œطھط± ط§ط² طµظپط± ط¨ط§ط´ط¯.");
       return;
     }
     if (amt > open + 0.0001) {
-      setAllocError("مبلغ نمی‌تواند از مانده باز بیشتر باشد.");
+      setAllocError("ظ…ط¨ظ„ط؛ ظ†ظ…غŒâ€Œطھظˆط§ظ†ط¯ ط§ط² ظ…ط§ظ†ط¯ظ‡ ط¨ط§ط² ط¨غŒط´طھط± ط¨ط§ط´ط¯.");
       return;
     }
     try {
@@ -264,7 +264,7 @@ export function OpenItemsPage() {
         amount: amt,
         allocation_date: allocDate || undefined,
       });
-      setMsg("تخصیص انجام شد.");
+      setMsg("طھط®طµغŒطµ ط§ظ†ط¬ط§ظ… ط´ط¯.");
       setAllocTarget(null);
     } catch (e) {
       setAllocError(
@@ -272,7 +272,7 @@ export function OpenItemsPage() {
           ? e.message
           : e instanceof Error
             ? e.message
-            : "تخصیص ناموفق بود"
+            : "طھط®طµغŒطµ ظ†ط§ظ…ظˆظپظ‚ ط¨ظˆط¯"
       );
     }
   }
@@ -280,7 +280,7 @@ export function OpenItemsPage() {
   if (!canView) {
     return (
       <div className="p-6 text-sm text-amber-700">
-        مجوز مشاهده حساب‌های باز (AR/AP) را ندارید.
+        ظ…ط¬ظˆط² ظ…ط´ط§ظ‡ط¯ظ‡ ط­ط³ط§ط¨â€Œظ‡ط§غŒ ط¨ط§ط² (AR/AP) ط±ط§ ظ†ط¯ط§ط±غŒط¯.
       </div>
     );
   }
@@ -289,42 +289,42 @@ export function OpenItemsPage() {
     return (
       <div className="space-y-4 pb-20">
         <PageHeader
-          title={side === "AR" ? "فاکتور فروش (بدهکار)" : "فاکتور خرید (بستانکار)"}
-          description="ثبت دستی بدهی باز برای پیگیری وصول/پرداخت"
+          title={side === "AR" ? "ظپط§ع©طھظˆط± ظپط±ظˆط´ (ط¨ط¯ظ‡ع©ط§ط±)" : "ظپط§ع©طھظˆط± ط®ط±غŒط¯ (ط¨ط³طھط§ظ†ع©ط§ط±)"}
+          description="ط«ط¨طھ ط¯ط³طھغŒ ط¨ط¯ظ‡غŒ ط¨ط§ط² ط¨ط±ط§غŒ ظ¾غŒع¯غŒط±غŒ ظˆطµظˆظ„/ظ¾ط±ط¯ط§ط®طھ"
           breadcrumbs={[
-            { label: "داشبورد", href: "/dashboard" },
-            { label: "حسابداری", href: "/dashboard/finance" },
-            { label: "حساب‌های باز", href: "/dashboard/finance/open-items" },
-            { label: "جدید" },
+            { label: "ط¯ط§ط´ط¨ظˆط±ط¯", href: "/dashboard" },
+            { label: "ط­ط³ط§ط¨ط¯ط§ط±غŒ", href: "/dashboard/finance" },
+            { label: "ط­ط³ط§ط¨â€Œظ‡ط§غŒ ط¨ط§ط²", href: "/dashboard/finance/open-items" },
+            { label: "ط¬ط¯غŒط¯" },
           ]}
         />
       {(isTechnicalOwnerReadOnly || isGroupObserver) && (
         <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
-          دسترسی شما در این سطح فقط مشاهده و گزارش است؛ ثبت یا ویرایش روی شرکت‌های زیرمجموعه مجاز نیست.
+          ط¯ط³طھط±ط³غŒ ط´ظ…ط§ ط¯ط± ط§غŒظ† ط³ط·ط­ ظپظ‚ط· ظ…ط´ط§ظ‡ط¯ظ‡ ظˆ ع¯ط²ط§ط±ط´ ط§ط³طھط› ط«ط¨طھ غŒط§ ظˆغŒط±ط§غŒط´ ط±ظˆغŒ ط´ط±ع©طھâ€Œظ‡ط§غŒ ط²غŒط±ظ…ط¬ظ…ظˆط¹ظ‡ ظ…ط¬ط§ط² ظ†غŒط³طھ.
         </div>
       )}
 
         <div className="grid gap-3 sm:grid-cols-2 rounded-xl border bg-card p-4">
           <div className="space-y-1 sm:col-span-2">
-            <label className="text-xs text-muted-foreground">طرف حساب</label>
+            <label className="text-xs text-muted-foreground">ط·ط±ظپ ط­ط³ط§ط¨</label>
             <Input
               className="h-9"
               value={counterparty}
               onChange={(e) => setCounterparty(e.target.value)}
-              placeholder={side === "AR" ? "نام مشتری" : "نام تأمین‌کننده"}
+              placeholder={side === "AR" ? "ظ†ط§ظ… ظ…ط´طھط±غŒ" : "ظ†ط§ظ… طھط£ظ…غŒظ†â€Œع©ظ†ظ†ط¯ظ‡"}
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">شماره سند</label>
+            <label className="text-xs text-muted-foreground">ط´ظ…ط§ط±ظ‡ ط³ظ†ط¯</label>
             <Input
               className="h-9 font-mono"
               value={docNumber}
               onChange={(e) => setDocNumber(e.target.value)}
-              placeholder="اختیاری"
+              placeholder="ط§ط®طھغŒط§ط±غŒ"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">مبلغ</label>
+            <label className="text-xs text-muted-foreground">ظ…ط¨ظ„ط؛</label>
             <Input
               className="h-9 font-mono text-left"
               dir="ltr"
@@ -333,34 +333,34 @@ export function OpenItemsPage() {
               onChange={(e) =>
                 setAmount(toAsciiDigits(e.target.value).replace(/[^\d.]/g, ""))
               }
-              placeholder="۰"
+              placeholder="غ°"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">تاریخ سند</label>
+            <label className="text-xs text-muted-foreground">طھط§ط±غŒط® ط³ظ†ط¯</label>
             <ShamsiDatePicker
               value={documentDate}
               onChange={setDocumentDate}
               className="h-9 w-full"
-              placeholder="تاریخ سند"
+              placeholder="طھط§ط±غŒط® ط³ظ†ط¯"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">سررسید</label>
+            <label className="text-xs text-muted-foreground">ط³ط±ط±ط³غŒط¯</label>
             <ShamsiDatePicker
               value={dueDate}
               onChange={setDueDate}
               className="h-9 w-full"
-              placeholder="سررسید"
+              placeholder="ط³ط±ط±ط³غŒط¯"
             />
           </div>
           <div className="space-y-1 sm:col-span-2">
-            <label className="text-xs text-muted-foreground">شرح</label>
+            <label className="text-xs text-muted-foreground">ط´ط±ط­</label>
             <Input
               className="h-9"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="شرح اختیاری"
+              placeholder="ط´ط±ط­ ط§ط®طھغŒط§ط±غŒ"
             />
           </div>
         </div>
@@ -370,11 +370,11 @@ export function OpenItemsPage() {
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="ghost" onClick={() => setFormOpen(false)}>
             <X className="h-4 w-4 ml-1" />
-            انصراف
+            ط§ظ†طµط±ط§ظپ
           </Button>
           <Button type="button" disabled={createMut.isPending} onClick={() => void saveForm()}>
             {createMut.isPending ? <Loader2 className="h-4 w-4 animate-spin ml-1" /> : null}
-            ثبت
+            ط«ط¨طھ
           </Button>
         </div>
       </div>
@@ -384,18 +384,18 @@ export function OpenItemsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="حساب‌های باز"
-        description="بدهکاران و بستانکاران — فاکتور دستی و گزارش عمر بدهی"
+        title="ط­ط³ط§ط¨â€Œظ‡ط§غŒ ط¨ط§ط²"
+        description="ط¨ط¯ظ‡ع©ط§ط±ط§ظ† ظˆ ط¨ط³طھط§ظ†ع©ط§ط±ط§ظ† â€” ظپط§ع©طھظˆط± ط¯ط³طھغŒ ظˆ ع¯ط²ط§ط±ط´ ط¹ظ…ط± ط¨ط¯ظ‡غŒ"
         breadcrumbs={[
-          { label: "داشبورد", href: "/dashboard" },
-          { label: "حسابداری", href: "/dashboard/finance" },
-          { label: "حساب‌های باز" },
+          { label: "ط¯ط§ط´ط¨ظˆط±ط¯", href: "/dashboard" },
+          { label: "ط­ط³ط§ط¨ط¯ط§ط±غŒ", href: "/dashboard/finance" },
+          { label: "ط­ط³ط§ط¨â€Œظ‡ط§غŒ ط¨ط§ط²" },
         ]}
         actions={
           canManage ? (
             <Button size="sm" onClick={openNew}>
               <Plus className="h-4 w-4 ml-1" />
-              فاکتور دستی
+              ظپط§ع©طھظˆط± ط¯ط³طھغŒ
             </Button>
           ) : undefined
         }
@@ -410,7 +410,7 @@ export function OpenItemsPage() {
       <div className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3">
         {multiCompany ? (
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">شرکت</label>
+            <label className="text-xs text-muted-foreground">ط´ط±ع©طھ</label>
             <select
               className="h-9 min-w-[160px] rounded-md border bg-background px-2 text-sm"
               value={effectiveCompany ?? ""}
@@ -425,11 +425,11 @@ export function OpenItemsPage() {
           </div>
         ) : (
           <div className="text-xs text-muted-foreground self-center">
-            شرکت: {companies[0]?.name ?? "—"}
+            ط´ط±ع©طھ: {companies[0]?.name ?? "â€”"}
           </div>
         )}
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">نوع</label>
+          <label className="text-xs text-muted-foreground">ظ†ظˆط¹</label>
           <div className="flex gap-1">
             <Button
               type="button"
@@ -438,7 +438,7 @@ export function OpenItemsPage() {
               disabled={!canViewAr}
               onClick={() => setSide("AR")}
             >
-              بدهکاران (AR)
+              ط¨ط¯ظ‡ع©ط§ط±ط§ظ† (AR)
             </Button>
             <Button
               type="button"
@@ -447,21 +447,21 @@ export function OpenItemsPage() {
               disabled={!canViewAp}
               onClick={() => setSide("AP")}
             >
-              بستانکاران (AP)
+              ط¨ط³طھط§ظ†ع©ط§ط±ط§ظ† (AP)
             </Button>
           </div>
         </div>
         <div className="space-y-1 flex-1 min-w-[140px]">
-          <label className="text-xs text-muted-foreground">جستجو</label>
+          <label className="text-xs text-muted-foreground">ط¬ط³طھط¬ظˆ</label>
           <Input
             className="h-9"
-            placeholder="طرف حساب یا شماره…"
+            placeholder="ط·ط±ظپ ط­ط³ط§ط¨ غŒط§ ط´ظ…ط§ط±ظ‡â€¦"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         <div className="text-xs text-muted-foreground pb-1">
-          مانده باز کل:{" "}
+          ظ…ط§ظ†ط¯ظ‡ ط¨ط§ط² ع©ظ„:{" "}
           <span className="font-mono font-medium text-foreground">
             {formatMoney(totalOpen)}
           </span>
@@ -478,13 +478,13 @@ export function OpenItemsPage() {
               {formatMoney(Number(b.amount || 0))}
             </div>
             <div className="text-[10px] text-muted-foreground">
-              {toFaDigits(b.count)} مورد
+              {toFaDigits(b.count)} ظ…ظˆط±ط¯
             </div>
           </div>
         ))}
         {agingQ.isLoading ? (
           <div className="col-span-full flex items-center gap-2 text-xs text-muted-foreground p-2">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> بارگذاری عمر بدهی…
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> ط¨ط§ط±ع¯ط°ط§ط±غŒ ط¹ظ…ط± ط¨ط¯ظ‡غŒâ€¦
           </div>
         ) : null}
       </div>
@@ -492,22 +492,22 @@ export function OpenItemsPage() {
       <div className="rounded-xl border bg-card overflow-x-auto">
         {listQ.isLoading ? (
           <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> بارگذاری…
+            <Loader2 className="h-4 w-4 animate-spin" /> ط¨ط§ط±ع¯ط°ط§ط±غŒâ€¦
           </div>
         ) : listQ.error ? (
           <div className="p-4 text-sm text-destructive">
-            خطا.{" "}
+            ط®ط·ط§.{" "}
             <button type="button" className="underline" onClick={() => void listQ.refetch()}>
-              تلاش مجدد
+              طھظ„ط§ط´ ظ…ط¬ط¯ط¯
             </button>
           </div>
         ) : !rows.length ? (
           <div className="p-6 text-center space-y-3">
-            <p className="text-sm text-muted-foreground">مورد بازی برای این فیلتر ثبت نشده است.</p>
+            <p className="text-sm text-muted-foreground">ظ…ظˆط±ط¯ ط¨ط§ط²غŒ ط¨ط±ط§غŒ ط§غŒظ† ظپغŒظ„طھط± ط«ط¨طھ ظ†ط´ط¯ظ‡ ط§ط³طھ.</p>
             {canManageOp ? (
               <Button size="sm" onClick={openNew}>
                 <Plus className="h-4 w-4 ml-1" />
-                ثبت فاکتور دستی
+                ط«ط¨طھ ظپط§ع©طھظˆط± ط¯ط³طھغŒ
               </Button>
             ) : null}
           </div>
@@ -515,14 +515,14 @@ export function OpenItemsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-right text-xs text-muted-foreground">
-                <th className="px-3 py-2 font-medium">طرف حساب</th>
-                <th className="px-3 py-2 font-medium">شماره</th>
-                <th className="px-3 py-2 font-medium">تاریخ</th>
-                <th className="px-3 py-2 font-medium">سررسید</th>
-                <th className="px-3 py-2 font-medium">مبلغ اصلی</th>
-                <th className="px-3 py-2 font-medium">مانده باز</th>
-                <th className="px-3 py-2 font-medium">وضعیت</th>
-                <th className="px-3 py-2 font-medium">عملیات</th>
+                <th className="px-3 py-2 font-medium">ط·ط±ظپ ط­ط³ط§ط¨</th>
+                <th className="px-3 py-2 font-medium">ط´ظ…ط§ط±ظ‡</th>
+                <th className="px-3 py-2 font-medium">طھط§ط±غŒط®</th>
+                <th className="px-3 py-2 font-medium">ط³ط±ط±ط³غŒط¯</th>
+                <th className="px-3 py-2 font-medium">ظ…ط¨ظ„ط؛ ط§طµظ„غŒ</th>
+                <th className="px-3 py-2 font-medium">ظ…ط§ظ†ط¯ظ‡ ط¨ط§ط²</th>
+                <th className="px-3 py-2 font-medium">ظˆط¶ط¹غŒطھ</th>
+                <th className="px-3 py-2 font-medium">ط¹ظ…ظ„غŒط§طھ</th>
               </tr>
             </thead>
             <tbody>
@@ -534,11 +534,11 @@ export function OpenItemsPage() {
                   <tr key={r.open_item_id} className="border-b border-border/50 hover:bg-muted/40">
                     <td className="px-3 py-2 text-xs max-w-[140px] truncate">{partyName(r)}</td>
                     <td className="px-3 py-2 font-mono text-xs">
-                      {r.document_number ? toFaDigits(r.document_number) : "—"}
+                      {r.document_number ? toFaDigits(r.document_number) : "â€”"}
                     </td>
                     <td className="px-3 py-2 text-xs">{formatJalaliDate(r.document_date)}</td>
                     <td className="px-3 py-2 text-xs">
-                      {r.due_date ? formatJalaliDate(r.due_date) : "—"}
+                      {r.due_date ? formatJalaliDate(r.due_date) : "â€”"}
                     </td>
                     <td className="px-3 py-2 font-mono text-xs">
                       {formatMoney(Number(r.original_amount || 0))}
@@ -548,10 +548,10 @@ export function OpenItemsPage() {
                       <span
                         className={cn(
                           "rounded border px-1.5 py-0.5 text-[10px] font-medium",
-                          statusChip[r.status] ?? "bg-muted"
+                          statusChip[r.status ?? ""] ?? "bg-muted"
                         )}
                       >
-                        {statusFa[r.status] ?? r.status}
+                        {statusFa[r.status ?? ""] ?? r.status}
                       </span>
                     </td>
                     <td className="px-3 py-2">
@@ -567,10 +567,10 @@ export function OpenItemsPage() {
                             setAllocError(null);
                           }}
                         >
-                          تخصیص
+                          طھط®طµغŒطµ
                         </Button>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground">—</span>
+                        <span className="text-[11px] text-muted-foreground">â€”</span>
                       )}
                     </td>
                   </tr>
@@ -584,15 +584,15 @@ export function OpenItemsPage() {
       <Dialog open={!!allocTarget} onOpenChange={(o) => !o && setAllocTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>تخصیص روی حساب باز</DialogTitle>
+            <DialogTitle>طھط®طµغŒطµ ط±ظˆغŒ ط­ط³ط§ط¨ ط¨ط§ط²</DialogTitle>
             <DialogDescription>
-              {allocTarget ? partyName(allocTarget) : ""} — مانده:{" "}
+              {allocTarget ? partyName(allocTarget) : ""} â€” ظ…ط§ظ†ط¯ظ‡:{" "}
               {allocTarget ? formatMoney(Number(allocTarget.open_amount || 0)) : ""}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2">
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">مبلغ</label>
+              <label className="text-xs text-muted-foreground">ظ…ط¨ظ„ط؛</label>
               <Input
                 className="h-9 font-mono text-left"
                 dir="ltr"
@@ -603,20 +603,20 @@ export function OpenItemsPage() {
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">تاریخ</label>
+              <label className="text-xs text-muted-foreground">طھط§ط±غŒط®</label>
               <ShamsiDatePicker value={allocDate} onChange={setAllocDate} className="h-9 w-full" />
             </div>
             {allocError ? <p className="text-sm text-destructive">{allocError}</p> : null}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setAllocTarget(null)}>
-              انصراف
+              ط§ظ†طµط±ط§ظپ
             </Button>
             <Button disabled={allocateMut.isPending} onClick={() => void saveAllocate()}>
               {allocateMut.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin ml-1" />
               ) : null}
-              تأیید تخصیص
+              طھط£غŒغŒط¯ طھط®طµغŒطµ
             </Button>
           </DialogFooter>
         </DialogContent>

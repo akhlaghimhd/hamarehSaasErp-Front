@@ -333,6 +333,12 @@ export const ACCOUNT_TYPE_LABELS: Record<number, string> = {
   5: "هزینه",
 };
 
+export interface AgingBucketDto {
+  bucket: string;
+  amount: number | string;
+  count: number;
+}
+
 export const AGING_BUCKET_LABELS: Record<string, string> = {
   current: "جاری",
   "1_30": "۱–۳۰ روز",

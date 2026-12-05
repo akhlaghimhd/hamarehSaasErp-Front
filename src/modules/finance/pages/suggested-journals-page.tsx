@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,9 +28,9 @@ import { ApiClientError } from "@/api";
 import { cn, toFaDigits } from "@/shared/lib/utils";
 
 const statusFa: Record<string, string> = {
-  PENDING: "در انتظار بررسی",
-  ACCEPTED: "پذیرفته‌شده",
-  REJECTED: "ردشده",
+  PENDING: "ط¯ط± ط§ظ†طھط¸ط§ط± ط¨ط±ط±ط³غŒ",
+  ACCEPTED: "ظ¾ط°غŒط±ظپطھظ‡â€Œط´ط¯ظ‡",
+  REJECTED: "ط±ط¯ط´ط¯ظ‡",
 };
 
 const statusChip: Record<string, string> = {
@@ -70,7 +70,7 @@ export function SuggestedJournalsPage() {
   const accountLabel = useMemo(() => {
     const m = new Map<string, string>();
     for (const a of accountsFlat ?? []) {
-      m.set(a.account_id, `${toFaDigits(a.account_code)} — ${a.name}`);
+      m.set(a.account_id, `${toFaDigits(a.account_code)} â€” ${a.name}`);
     }
     return m;
   }, [accountsFlat]);
@@ -147,7 +147,7 @@ export function SuggestedJournalsPage() {
         note: note.trim() || undefined,
       });
       setMsg(
-        "پیشنهاد پذیرفته شد و پیش‌نویس سند ساخته شد (هنوز ثبت قطعی نشده)."
+        "ظ¾غŒط´ظ†ظ‡ط§ط¯ ظ¾ط°غŒط±ظپطھظ‡ ط´ط¯ ظˆ ظ¾غŒط´â€Œظ†ظˆغŒط³ ط³ظ†ط¯ ط³ط§ط®طھظ‡ ط´ط¯ (ظ‡ظ†ظˆط² ط«ط¨طھ ظ‚ط·ط¹غŒ ظ†ط´ط¯ظ‡)."
       );
       setAcceptTarget(null);
       setNote("");
@@ -157,7 +157,7 @@ export function SuggestedJournalsPage() {
           ? e.message
           : e instanceof Error
             ? e.message
-            : "قبول ناموفق بود"
+            : "ظ‚ط¨ظˆظ„ ظ†ط§ظ…ظˆظپظ‚ ط¨ظˆط¯"
       );
     }
   }
@@ -166,7 +166,7 @@ export function SuggestedJournalsPage() {
     if (!rejectTarget) return;
     setDecideError(null);
     if (!note.trim()) {
-      setDecideError("برای رد پیشنهاد، دلیل را بنویسید.");
+      setDecideError("ط¨ط±ط§غŒ ط±ط¯ ظ¾غŒط´ظ†ظ‡ط§ط¯طŒ ط¯ظ„غŒظ„ ط±ط§ ط¨ظ†ظˆغŒط³غŒط¯.");
       return;
     }
     try {
@@ -174,7 +174,7 @@ export function SuggestedJournalsPage() {
         id: rejectTarget.suggested_journal_id,
         note: note.trim(),
       });
-      setMsg("پیشنهاد رد شد.");
+      setMsg("ظ¾غŒط´ظ†ظ‡ط§ط¯ ط±ط¯ ط´ط¯.");
       setRejectTarget(null);
       setNote("");
     } catch (e) {
@@ -183,7 +183,7 @@ export function SuggestedJournalsPage() {
           ? e.message
           : e instanceof Error
             ? e.message
-            : "رد ناموفق بود"
+            : "ط±ط¯ ظ†ط§ظ…ظˆظپظ‚ ط¨ظˆط¯"
       );
     }
   }
@@ -202,7 +202,7 @@ export function SuggestedJournalsPage() {
   if (!canView) {
     return (
       <div className="p-6 text-sm text-amber-700">
-        مجوز مشاهده پیشنهادهای سند را ندارید.
+        ظ…ط¬ظˆط² ظ…ط´ط§ظ‡ط¯ظ‡ ظ¾غŒط´ظ†ظ‡ط§ط¯ظ‡ط§غŒ ط³ظ†ط¯ ط±ط§ ظ†ط¯ط§ط±غŒط¯.
       </div>
     );
   }
@@ -210,17 +210,17 @@ export function SuggestedJournalsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="صندوق پیشنهادها"
-        description="رویداد عملیاتی → پیش‌نویس پیشنهادی؛ قبول فقط سند پیش‌نویس می‌سازد (بدون ثبت قطعی)"
+        title="طµظ†ط¯ظˆظ‚ ظ¾غŒط´ظ†ظ‡ط§ط¯ظ‡ط§"
+        description="ط±ظˆغŒط¯ط§ط¯ ط¹ظ…ظ„غŒط§طھغŒ â†’ ظ¾غŒط´â€Œظ†ظˆغŒط³ ظ¾غŒط´ظ†ظ‡ط§ط¯غŒط› ظ‚ط¨ظˆظ„ ظپظ‚ط· ط³ظ†ط¯ ظ¾غŒط´â€Œظ†ظˆغŒط³ ظ…غŒâ€Œط³ط§ط²ط¯ (ط¨ط¯ظˆظ† ط«ط¨طھ ظ‚ط·ط¹غŒ)"
         breadcrumbs={[
-          { label: "داشبورد", href: "/dashboard" },
-          { label: "حسابداری", href: "/dashboard/finance" },
-          { label: "پیشنهادها" },
+          { label: "ط¯ط§ط´ط¨ظˆط±ط¯", href: "/dashboard" },
+          { label: "ط­ط³ط§ط¨ط¯ط§ط±غŒ", href: "/dashboard/finance" },
+          { label: "ظ¾غŒط´ظ†ظ‡ط§ط¯ظ‡ط§" },
         ]}
       />
       {(isTechnicalOwnerReadOnly || isGroupObserver) && (
         <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
-          دسترسی شما در این سطح فقط مشاهده و گزارش است؛ ثبت یا ویرایش روی شرکت‌های زیرمجموعه مجاز نیست.
+          ط¯ط³طھط±ط³غŒ ط´ظ…ط§ ط¯ط± ط§غŒظ† ط³ط·ط­ ظپظ‚ط· ظ…ط´ط§ظ‡ط¯ظ‡ ظˆ ع¯ط²ط§ط±ط´ ط§ط³طھط› ط«ط¨طھ غŒط§ ظˆغŒط±ط§غŒط´ ط±ظˆغŒ ط´ط±ع©طھâ€Œظ‡ط§غŒ ط²غŒط±ظ…ط¬ظ…ظˆط¹ظ‡ ظ…ط¬ط§ط² ظ†غŒط³طھ.
         </div>
       )}
 
@@ -232,13 +232,13 @@ export function SuggestedJournalsPage() {
 
       <div className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3">
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">شرکت</label>
+          <label className="text-xs text-muted-foreground">ط´ط±ع©طھ</label>
           <select
             className="h-9 min-w-[160px] rounded-md border bg-background px-2 text-sm"
             value={effectiveCompany ?? ""}
             onChange={(e) => setCompanyId(e.target.value)}
           >
-            <option value="">—</option>
+            <option value="">â€”</option>
             {(companies ?? []).map((c) => (
               <option key={c.company_id} value={c.company_id}>
                 {c.legal_name || c.name || c.company_id}
@@ -247,23 +247,23 @@ export function SuggestedJournalsPage() {
           </select>
         </div>
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">وضعیت</label>
+          <label className="text-xs text-muted-foreground">ظˆط¶ط¹غŒطھ</label>
           <select
             className="h-9 rounded-md border bg-background px-2 text-sm"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
-            <option value="PENDING">در انتظار</option>
-            <option value="ACCEPTED">پذیرفته‌شده</option>
-            <option value="REJECTED">ردشده</option>
-            <option value="ALL">همه</option>
+            <option value="PENDING">ط¯ط± ط§ظ†طھط¸ط§ط±</option>
+            <option value="ACCEPTED">ظ¾ط°غŒط±ظپطھظ‡â€Œط´ط¯ظ‡</option>
+            <option value="REJECTED">ط±ط¯ط´ط¯ظ‡</option>
+            <option value="ALL">ظ‡ظ…ظ‡</option>
           </select>
         </div>
         <div className="space-y-1 flex-1 min-w-[140px]">
-          <label className="text-xs text-muted-foreground">جستجو</label>
+          <label className="text-xs text-muted-foreground">ط¬ط³طھط¬ظˆ</label>
           <Input
             className="h-9"
-            placeholder="شرح یا نوع رویداد…"
+            placeholder="ط´ط±ط­ غŒط§ ظ†ظˆط¹ ط±ظˆغŒط¯ط§ط¯â€¦"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -273,29 +273,29 @@ export function SuggestedJournalsPage() {
       <div className="rounded-xl border bg-card overflow-x-auto">
         {isLoading ? (
           <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> بارگذاری…
+            <Loader2 className="h-4 w-4 animate-spin" /> ط¨ط§ط±ع¯ط°ط§ط±غŒâ€¦
           </div>
         ) : error ? (
           <div className="p-4 text-sm text-destructive">
-            خطا.{" "}
+            ط®ط·ط§.{" "}
             <button
               type="button"
               className="underline"
               onClick={() => void refetch()}
             >
-              تلاش مجدد
+              طھظ„ط§ط´ ظ…ط¬ط¯ط¯
             </button>
           </div>
         ) : !filtered.length ? (
           <div className="p-8 text-center space-y-2">
             <Inbox className="h-8 w-8 mx-auto text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">
-              پیشنهادی در این فیلتر نیست.
+              ظ¾غŒط´ظ†ظ‡ط§ط¯غŒ ط¯ط± ط§غŒظ† ظپغŒظ„طھط± ظ†غŒط³طھ.
             </p>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              وقتی رویداد عملیاتی (فروش، خرید، خزانه و …) پیشنهاد سند بسازد، اینجا
-              برای بررسی حسابدار ظاهر می‌شود. قبول = ساخت پیش‌نویس در اسناد؛ ثبت
-              قطعی جداگانه از صفحه اسناد انجام می‌شود.
+              ظˆظ‚طھغŒ ط±ظˆغŒط¯ط§ط¯ ط¹ظ…ظ„غŒط§طھغŒ (ظپط±ظˆط´طŒ ط®ط±غŒط¯طŒ ط®ط²ط§ظ†ظ‡ ظˆ â€¦) ظ¾غŒط´ظ†ظ‡ط§ط¯ ط³ظ†ط¯ ط¨ط³ط§ط²ط¯طŒ ط§غŒظ†ط¬ط§
+              ط¨ط±ط§غŒ ط¨ط±ط±ط³غŒ ط­ط³ط§ط¨ط¯ط§ط± ط¸ط§ظ‡ط± ظ…غŒâ€Œط´ظˆط¯. ظ‚ط¨ظˆظ„ = ط³ط§ط®طھ ظ¾غŒط´â€Œظ†ظˆغŒط³ ط¯ط± ط§ط³ظ†ط§ط¯ط› ط«ط¨طھ
+              ظ‚ط·ط¹غŒ ط¬ط¯ط§ع¯ط§ظ†ظ‡ ط§ط² طµظپط­ظ‡ ط§ط³ظ†ط§ط¯ ط§ظ†ط¬ط§ظ… ظ…غŒâ€Œط´ظˆط¯.
             </p>
           </div>
         ) : (
@@ -303,13 +303,13 @@ export function SuggestedJournalsPage() {
             <thead>
               <tr className="border-b text-right text-xs text-muted-foreground">
                 <th className="px-2 py-2 w-8" />
-                <th className="px-3 py-2 font-medium">منبع</th>
-                <th className="px-3 py-2 font-medium">شرح</th>
-                <th className="px-3 py-2 font-medium">سطرها</th>
-                <th className="px-3 py-2 font-medium">بدهکار</th>
-                <th className="px-3 py-2 font-medium">بستانکار</th>
-                <th className="px-3 py-2 font-medium">وضعیت</th>
-                <th className="px-3 py-2 font-medium">عملیات</th>
+                <th className="px-3 py-2 font-medium">ظ…ظ†ط¨ط¹</th>
+                <th className="px-3 py-2 font-medium">ط´ط±ط­</th>
+                <th className="px-3 py-2 font-medium">ط³ط·ط±ظ‡ط§</th>
+                <th className="px-3 py-2 font-medium">ط¨ط¯ظ‡ع©ط§ط±</th>
+                <th className="px-3 py-2 font-medium">ط¨ط³طھط§ظ†ع©ط§ط±</th>
+                <th className="px-3 py-2 font-medium">ظˆط¶ط¹غŒطھ</th>
+                <th className="px-3 py-2 font-medium">ط¹ظ…ظ„غŒط§طھ</th>
               </tr>
             </thead>
             <tbody>
@@ -331,7 +331,7 @@ export function SuggestedJournalsPage() {
                               [id]: !prev[id],
                             }))
                           }
-                          aria-label="جزئیات سطرها"
+                          aria-label="ط¬ط²ط¦غŒط§طھ ط³ط·ط±ظ‡ط§"
                         >
                           {open ? (
                             <ChevronDown className="h-4 w-4" />
@@ -341,10 +341,10 @@ export function SuggestedJournalsPage() {
                         </button>
                       </td>
                       <td className="px-3 py-2 text-xs max-w-[120px] truncate font-mono">
-                        {s.source_event_type || "—"}
+                        {s.source_event_type || "â€”"}
                       </td>
                       <td className="px-3 py-2 text-xs max-w-[180px] truncate">
-                        {s.description || "—"}
+                        {s.description || "â€”"}
                       </td>
                       <td className="px-3 py-2 text-xs">
                         {toFaDigits(lineCount)}
@@ -379,7 +379,7 @@ export function SuggestedJournalsPage() {
                               }}
                             >
                               <Check className="h-3.5 w-3.5 ml-0.5" />
-                              قبول
+                              ظ‚ط¨ظˆظ„
                             </Button>
                             <Button
                               size="sm"
@@ -393,12 +393,12 @@ export function SuggestedJournalsPage() {
                               }}
                             >
                               <X className="h-3.5 w-3.5 ml-0.5" />
-                              رد
+                              ط±ط¯
                             </Button>
                           </div>
                         ) : s.journal_entry_id ? (
                           <span className="text-[10px] text-muted-foreground font-mono">
-                            پیش‌نویس ساخته شد
+                            ظ¾غŒط´â€Œظ†ظˆغŒط³ ط³ط§ط®طھظ‡ ط´ط¯
                           </span>
                         ) : s.decision_note ? (
                           <span
@@ -409,7 +409,7 @@ export function SuggestedJournalsPage() {
                           </span>
                         ) : (
                           <span className="text-[11px] text-muted-foreground">
-                            —
+                            â€”
                           </span>
                         )}
                       </td>
@@ -421,21 +421,21 @@ export function SuggestedJournalsPage() {
                             <thead>
                               <tr className="text-muted-foreground">
                                 <th className="py-1 text-right font-medium">
-                                  حساب
+                                  ط­ط³ط§ط¨
                                 </th>
                                 <th className="py-1 text-right font-medium">
-                                  نقش / دلیل
+                                  ظ†ظ‚ط´ / ط¯ظ„غŒظ„
                                 </th>
                                 <th className="py-1 text-right font-medium">
-                                  بدهکار
+                                  ط¨ط¯ظ‡ع©ط§ط±
                                 </th>
                                 <th className="py-1 text-right font-medium">
-                                  بستانکار
+                                  ط¨ط³طھط§ظ†ع©ط§ط±
                                 </th>
                               </tr>
                             </thead>
                             <tbody>
-                              {(s.lines ?? []).map((l, i) => (
+                              {(s.lines ?? []).map((l: SuggestedJournalLineDto, i: number) => (
                                 <tr
                                   key={l.suggested_line_id ?? i}
                                   className="border-t border-border/40"
@@ -445,17 +445,17 @@ export function SuggestedJournalsPage() {
                                       l.account_id.slice(0, 8)}
                                   </td>
                                   <td className="py-1.5 text-muted-foreground">
-                                    {l.line_role || l.suggestion_reason || "—"}
+                                    {l.line_role || l.suggestion_reason || "â€”"}
                                   </td>
                                   <td className="py-1.5 font-mono">
                                     {lineDebit(l) > 0
                                       ? formatMoney(lineDebit(l))
-                                      : "—"}
+                                      : "â€”"}
                                   </td>
                                   <td className="py-1.5 font-mono">
                                     {lineCredit(l) > 0
                                       ? formatMoney(lineCredit(l))
-                                      : "—"}
+                                      : "â€”"}
                                   </td>
                                 </tr>
                               ))}
@@ -478,14 +478,14 @@ export function SuggestedJournalsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>قبول پیشنهاد</DialogTitle>
+            <DialogTitle>ظ‚ط¨ظˆظ„ ظ¾غŒط´ظ†ظ‡ط§ط¯</DialogTitle>
             <DialogDescription>
-              یک پیش‌نویس در اسناد حسابداری ساخته می‌شود. ثبت قطعی را بعداً از
-              صفحه اسناد انجام دهید.
+              غŒع© ظ¾غŒط´â€Œظ†ظˆغŒط³ ط¯ط± ط§ط³ظ†ط§ط¯ ط­ط³ط§ط¨ط¯ط§ط±غŒ ط³ط§ط®طھظ‡ ظ…غŒâ€Œط´ظˆط¯. ط«ط¨طھ ظ‚ط·ط¹غŒ ط±ط§ ط¨ط¹ط¯ط§ظ‹ ط§ط²
+              طµظپط­ظ‡ ط§ط³ظ†ط§ط¯ ط§ظ†ط¬ط§ظ… ط¯ظ‡غŒط¯.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <label className="text-xs text-muted-foreground">یادداشت (اختیاری)</label>
+            <label className="text-xs text-muted-foreground">غŒط§ط¯ط¯ط§ط´طھ (ط§ط®طھغŒط§ط±غŒ)</label>
             <Input value={note} onChange={(e) => setNote(e.target.value)} />
             {decideError ? (
               <p className="text-sm text-destructive">{decideError}</p>
@@ -493,10 +493,10 @@ export function SuggestedJournalsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAcceptTarget(null)}>
-              انصراف
+              ط§ظ†طµط±ط§ظپ
             </Button>
             <Button disabled={acceptMut.isPending} onClick={() => void doAccept()}>
-              تأیید قبول
+              طھط£غŒغŒط¯ ظ‚ط¨ظˆظ„
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -508,11 +508,11 @@ export function SuggestedJournalsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>رد پیشنهاد</DialogTitle>
-            <DialogDescription>دلیل رد الزامی است.</DialogDescription>
+            <DialogTitle>ط±ط¯ ظ¾غŒط´ظ†ظ‡ط§ط¯</DialogTitle>
+            <DialogDescription>ط¯ظ„غŒظ„ ط±ط¯ ط§ظ„ط²ط§ظ…غŒ ط§ط³طھ.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <label className="text-xs text-muted-foreground">دلیل</label>
+            <label className="text-xs text-muted-foreground">ط¯ظ„غŒظ„</label>
             <Input value={note} onChange={(e) => setNote(e.target.value)} />
             {decideError ? (
               <p className="text-sm text-destructive">{decideError}</p>
@@ -520,14 +520,14 @@ export function SuggestedJournalsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRejectTarget(null)}>
-              انصراف
+              ط§ظ†طµط±ط§ظپ
             </Button>
             <Button
               variant="destructive"
               disabled={rejectMut.isPending}
               onClick={() => void doReject()}
             >
-              تأیید رد
+              طھط£غŒغŒط¯ ط±ط¯
             </Button>
           </DialogFooter>
         </DialogContent>

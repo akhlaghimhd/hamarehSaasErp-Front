@@ -167,6 +167,25 @@ export type UpdateBranchPayload = {
 };
 
 /** نقش شرکت در گروه — برچسب‌های کاربرپسند (SME + هلدینگ) */
+
+export type CreateDepartmentPayload = {
+  company_id: string;
+  branch_id?: string | null;
+  code: string;
+  name: string;
+  is_active?: boolean;
+  parent_department_id?: string | null;
+};
+
+export type UpdateDepartmentPayload = {
+  code?: string;
+  name?: string;
+  is_active?: boolean;
+  branch_id?: string | null;
+  parent_department_id?: string | null;
+  company_id?: string | null;
+  row_version?: number;
+};
 export const ENTITY_KIND_LABELS: Record<string, string> = {
   OPERATING: "شرکت عملیاتی",
   CONSOLIDATION: "شرکت هلدینگ / سطح تلفیق",

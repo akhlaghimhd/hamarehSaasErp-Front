@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,13 +39,13 @@ import {
 } from "@/shared/lib/utils";
 
 const typeLabel: Record<string, string> = {
-  RECEIPT: "دریافت",
-  PAYMENT: "پرداخت",
+  RECEIPT: "ط¯ط±غŒط§ظپطھ",
+  PAYMENT: "ظ¾ط±ط¯ط§ط®طھ",
 };
 const statusLabel: Record<string, string> = {
-  DRAFT: "پیش‌نویس",
-  POSTED: "ثبت‌شده",
-  VOID: "باطل",
+  DRAFT: "ظ¾غŒط´â€Œظ†ظˆغŒط³",
+  POSTED: "ط«ط¨طھâ€Œط´ط¯ظ‡",
+  VOID: "ط¨ط§ط·ظ„",
 };
 const statusChip: Record<string, string> = {
   DRAFT: "bg-amber-50 text-amber-800 border-amber-200",
@@ -53,8 +53,8 @@ const statusChip: Record<string, string> = {
   VOID: "bg-slate-100 text-slate-600 border-slate-200",
 };
 const kindLabel: Record<string, string> = {
-  BANK: "بانک",
-  PETTY_CASH: "تنخواه",
+  BANK: "ط¨ط§ظ†ع©",
+  PETTY_CASH: "طھظ†ط®ظˆط§ظ‡",
 };
 
 function todayIso(): string {
@@ -134,7 +134,7 @@ export function TreasuryPage() {
   const cashLabel = useMemo(() => {
     const map = new Map<string, string>();
     for (const c of cashAccounts ?? []) {
-      map.set(c.cash_account_id, `${toFaDigits(c.code)} — ${c.name}`);
+      map.set(c.cash_account_id, `${toFaDigits(c.code)} â€” ${c.name}`);
     }
     return map;
   }, [cashAccounts]);
@@ -233,7 +233,7 @@ export function TreasuryPage() {
       await refetchCash();
       setCashAccountId(row.cash_account_id);
       setCashDialogOpen(false);
-      setMsg("حساب نقدی/بانکی ثبت شد.");
+      setMsg("ط­ط³ط§ط¨ ظ†ظ‚ط¯غŒ/ط¨ط§ظ†ع©غŒ ط«ط¨طھ ط´ط¯.");
     },
   });
 
@@ -249,15 +249,15 @@ export function TreasuryPage() {
   async function saveCashAccount() {
     setCashError(null);
     if (!primaryCompanyId) {
-      setCashError("شرکت اصلی یافت نشد.");
+      setCashError("ط´ط±ع©طھ ط§طµظ„غŒ غŒط§ظپطھ ظ†ط´ط¯.");
       return;
     }
     if (!cashCode.trim() || !cashName.trim()) {
-      setCashError("کد و نام الزامی است.");
+      setCashError("ع©ط¯ ظˆ ظ†ط§ظ… ط§ظ„ط²ط§ظ…غŒ ط§ط³طھ.");
       return;
     }
     if (!cashGlId) {
-      setCashError("حساب دفتر کل (تفصیلی) را انتخاب کنید.");
+      setCashError("ط­ط³ط§ط¨ ط¯ظپطھط± ع©ظ„ (طھظپطµغŒظ„غŒ) ط±ط§ ط§ظ†طھط®ط§ط¨ ع©ظ†غŒط¯.");
       return;
     }
     try {
@@ -268,7 +268,7 @@ export function TreasuryPage() {
           ? e.message
           : e instanceof Error
             ? e.message
-            : "ثبت ناموفق بود"
+            : "ط«ط¨طھ ظ†ط§ظ…ظˆظپظ‚ ط¨ظˆط¯"
       );
     }
   }
@@ -290,24 +290,24 @@ export function TreasuryPage() {
   async function saveForm() {
     setFormError(null);
     if (!primaryCompanyId) {
-      setFormError("شرکت اصلی یافت نشد.");
+      setFormError("ط´ط±ع©طھ ط§طµظ„غŒ غŒط§ظپطھ ظ†ط´ط¯.");
       return;
     }
     if (!cashAccountId) {
-      setFormError("حساب نقدی/بانکی الزامی است. ابتدا یکی تعریف کنید.");
+      setFormError("ط­ط³ط§ط¨ ظ†ظ‚ط¯غŒ/ط¨ط§ظ†ع©غŒ ط§ظ„ط²ط§ظ…غŒ ط§ط³طھ. ط§ط¨طھط¯ط§ غŒع©غŒ طھط¹ط±غŒظپ ع©ظ†غŒط¯.");
       return;
     }
     if (!documentDate) {
-      setFormError("تاریخ سند الزامی است.");
+      setFormError("طھط§ط±غŒط® ط³ظ†ط¯ ط§ظ„ط²ط§ظ…غŒ ط§ط³طھ.");
       return;
     }
     const amt = parseAmount(amount);
     if (amt <= 0) {
-      setFormError("مبلغ باید بزرگ‌تر از صفر باشد.");
+      setFormError("ظ…ط¨ظ„ط؛ ط¨ط§غŒط¯ ط¨ط²ط±ع¯â€Œطھط± ط§ط² طµظپط± ط¨ط§ط´ط¯.");
       return;
     }
     if (autoPost && !offsetAccountId) {
-      setFormError("برای ثبت مستقیم، حساب مقابل الزامی است.");
+      setFormError("ط¨ط±ط§غŒ ط«ط¨طھ ظ…ط³طھظ‚غŒظ…طŒ ط­ط³ط§ط¨ ظ…ظ‚ط§ط¨ظ„ ط§ظ„ط²ط§ظ…غŒ ط§ط³طھ.");
       return;
     }
     try {
@@ -325,8 +325,8 @@ export function TreasuryPage() {
       });
       setMsg(
         autoPost
-          ? "سند خزانه ایجاد و در دفتر ثبت شد."
-          : "پیش‌نویس خزانه ذخیره شد."
+          ? "ط³ظ†ط¯ ط®ط²ط§ظ†ظ‡ ط§غŒط¬ط§ط¯ ظˆ ط¯ط± ط¯ظپطھط± ط«ط¨طھ ط´ط¯."
+          : "ظ¾غŒط´â€Œظ†ظˆغŒط³ ط®ط²ط§ظ†ظ‡ ط°ط®غŒط±ظ‡ ط´ط¯."
       );
       setFormOpen(false);
     } catch (e) {
@@ -335,7 +335,7 @@ export function TreasuryPage() {
           ? e.message
           : e instanceof Error
             ? e.message
-            : "ذخیره ناموفق بود"
+            : "ط°ط®غŒط±ظ‡ ظ†ط§ظ…ظˆظپظ‚ ط¨ظˆط¯"
       );
     }
   }
@@ -343,7 +343,7 @@ export function TreasuryPage() {
   if (!canView) {
     return (
       <div className="p-6 text-sm text-amber-700">
-        مجوز مشاهده خزانه را ندارید.
+        ظ…ط¬ظˆط² ظ…ط´ط§ظ‡ط¯ظ‡ ط®ط²ط§ظ†ظ‡ ط±ط§ ظ†ط¯ط§ط±غŒط¯.
       </div>
     );
   }
@@ -352,18 +352,18 @@ export function TreasuryPage() {
     return (
       <div className="space-y-4 pb-20">
         <PageHeader
-          title={docType === "RECEIPT" ? "سند دریافت" : "سند پرداخت"}
-          description="ثبت دریافت یا پرداخت نقدی/بانکی"
+          title={docType === "RECEIPT" ? "ط³ظ†ط¯ ط¯ط±غŒط§ظپطھ" : "ط³ظ†ط¯ ظ¾ط±ط¯ط§ط®طھ"}
+          description="ط«ط¨طھ ط¯ط±غŒط§ظپطھ غŒط§ ظ¾ط±ط¯ط§ط®طھ ظ†ظ‚ط¯غŒ/ط¨ط§ظ†ع©غŒ"
           breadcrumbs={[
-            { label: "داشبورد", href: "/dashboard" },
-            { label: "حسابداری", href: "/dashboard/finance" },
-            { label: "خزانه", href: "/dashboard/finance/treasury" },
-            { label: "جدید" },
+            { label: "ط¯ط§ط´ط¨ظˆط±ط¯", href: "/dashboard" },
+            { label: "ط­ط³ط§ط¨ط¯ط§ط±غŒ", href: "/dashboard/finance" },
+            { label: "ط®ط²ط§ظ†ظ‡", href: "/dashboard/finance/treasury" },
+            { label: "ط¬ط¯غŒط¯" },
           ]}
         />
       {(isTechnicalOwnerReadOnly || isGroupObserver) && (
         <div className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
-          دسترسی شما در این سطح فقط مشاهده و گزارش است؛ ثبت یا ویرایش روی شرکت‌های زیرمجموعه مجاز نیست.
+          ط¯ط³طھط±ط³غŒ ط´ظ…ط§ ط¯ط± ط§غŒظ† ط³ط·ط­ ظپظ‚ط· ظ…ط´ط§ظ‡ط¯ظ‡ ظˆ ع¯ط²ط§ط±ط´ ط§ط³طھط› ط«ط¨طھ غŒط§ ظˆغŒط±ط§غŒط´ ط±ظˆغŒ ط´ط±ع©طھâ€Œظ‡ط§غŒ ط²غŒط±ظ…ط¬ظ…ظˆط¹ظ‡ ظ…ط¬ط§ط² ظ†غŒط³طھ.
         </div>
       )}
         <div className="flex flex-wrap gap-2">
@@ -373,7 +373,7 @@ export function TreasuryPage() {
             variant={docType === "RECEIPT" ? "default" : "outline"}
             onClick={() => setDocType("RECEIPT")}
           >
-            دریافت
+            ط¯ط±غŒط§ظپطھ
           </Button>
           <Button
             type="button"
@@ -381,21 +381,21 @@ export function TreasuryPage() {
             variant={docType === "PAYMENT" ? "default" : "outline"}
             onClick={() => setDocType("PAYMENT")}
           >
-            پرداخت
+            ظ¾ط±ط¯ط§ط®طھ
           </Button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 rounded-xl border bg-card p-4">
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">تاریخ</label>
+            <label className="text-xs text-muted-foreground">طھط§ط±غŒط®</label>
             <ShamsiDatePicker
               value={documentDate}
               onChange={setDocumentDate}
               className="h-9 w-full"
-              placeholder="انتخاب تاریخ"
+              placeholder="ط§ظ†طھط®ط§ط¨ طھط§ط±غŒط®"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">مبلغ</label>
+            <label className="text-xs text-muted-foreground">ظ…ط¨ظ„ط؛</label>
             <Input
               className="h-9 font-mono text-left"
               dir="ltr"
@@ -404,13 +404,13 @@ export function TreasuryPage() {
               onChange={(e) =>
                 setAmount(toAsciiDigits(e.target.value).replace(/[^\d.]/g, ""))
               }
-              placeholder="۰"
+              placeholder="غ°"
             />
           </div>
           <div className="space-y-1 sm:col-span-2">
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs text-muted-foreground">
-                حساب نقدی / بانکی
+                ط­ط³ط§ط¨ ظ†ظ‚ط¯غŒ / ط¨ط§ظ†ع©غŒ
               </label>
               {canManageOp ? (
                 <button
@@ -418,7 +418,7 @@ export function TreasuryPage() {
                   className="text-[11px] text-primary hover:underline"
                   onClick={openCashDialog}
                 >
-                  + تعریف حساب جدید
+                  + طھط¹ط±غŒظپ ط­ط³ط§ط¨ ط¬ط¯غŒط¯
                 </button>
               ) : null}
             </div>
@@ -427,31 +427,31 @@ export function TreasuryPage() {
               value={cashAccountId}
               onChange={(e) => setCashAccountId(e.target.value)}
             >
-              <option value="">انتخاب…</option>
+              <option value="">ط§ظ†طھط®ط§ط¨â€¦</option>
               {(cashAccounts ?? []).map((c) => (
                 <option key={c.cash_account_id} value={c.cash_account_id}>
-                  {toFaDigits(c.code)} — {c.name}
-                  {c.cash_kind === "PETTY_CASH" ? " (تنخواه)" : ""}
+                  {toFaDigits(c.code)} â€” {c.name}
+                  {c.cash_kind === "PETTY_CASH" ? " (طھظ†ط®ظˆط§ظ‡)" : ""}
                 </option>
               ))}
             </select>
           </div>
           <div className="space-y-1 sm:col-span-2">
-            <label className="text-xs text-muted-foreground">طرف حساب</label>
+            <label className="text-xs text-muted-foreground">ط·ط±ظپ ط­ط³ط§ط¨</label>
             <Input
               className="h-9"
               value={counterparty}
               onChange={(e) => setCounterparty(e.target.value)}
-              placeholder="نام شخص یا شرکت"
+              placeholder="ظ†ط§ظ… ط´ط®طµ غŒط§ ط´ط±ع©طھ"
             />
           </div>
           <div className="space-y-1 sm:col-span-2">
-            <label className="text-xs text-muted-foreground">شرح</label>
+            <label className="text-xs text-muted-foreground">ط´ط±ط­</label>
             <Input
               className="h-9"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="شرح سند"
+              placeholder="ط´ط±ط­ ط³ظ†ط¯"
             />
           </div>
           <div className="sm:col-span-2 flex items-center gap-2">
@@ -463,23 +463,23 @@ export function TreasuryPage() {
               className="h-4 w-4"
             />
             <label htmlFor="autoPost" className="text-sm">
-              همزمان در دفتر کل ثبت شود
+              ظ‡ظ…ط²ظ…ط§ظ† ط¯ط± ط¯ظپطھط± ع©ظ„ ط«ط¨طھ ط´ظˆط¯
             </label>
           </div>
           {autoPost ? (
             <div className="space-y-1 sm:col-span-2">
               <label className="text-xs text-muted-foreground">
-                حساب مقابل
+                ط­ط³ط§ط¨ ظ…ظ‚ط§ط¨ظ„
               </label>
               <select
                 className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                 value={offsetAccountId}
                 onChange={(e) => setOffsetAccountId(e.target.value)}
               >
-                <option value="">انتخاب حساب…</option>
+                <option value="">ط§ظ†طھط®ط§ط¨ ط­ط³ط§ط¨â€¦</option>
                 {postableAccounts.map((a) => (
                   <option key={a.account_id} value={a.account_id}>
-                    {toFaDigits(a.account_code)} — {a.name}
+                    {toFaDigits(a.account_code)} â€” {a.name}
                   </option>
                 ))}
               </select>
@@ -492,7 +492,7 @@ export function TreasuryPage() {
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="ghost" onClick={() => setFormOpen(false)}>
             <X className="h-4 w-4 ml-1" />
-            انصراف
+            ط§ظ†طµط±ط§ظپ
           </Button>
           <Button
             type="button"
@@ -502,7 +502,7 @@ export function TreasuryPage() {
             {createMut.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin ml-1" />
             ) : null}
-            {autoPost ? "ذخیره و ثبت در دفتر" : "ذخیره پیش‌نویس"}
+            {autoPost ? "ط°ط®غŒط±ظ‡ ظˆ ط«ط¨طھ ط¯ط± ط¯ظپطھط±" : "ط°ط®غŒط±ظ‡ ظ¾غŒط´â€Œظ†ظˆغŒط³"}
           </Button>
         </div>
         <CashAccountDialog
@@ -528,23 +528,23 @@ export function TreasuryPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="اسناد خزانه"
-        description="دریافت و پرداخت نقدی / بانکی"
+        title="ط§ط³ظ†ط§ط¯ ط®ط²ط§ظ†ظ‡"
+        description="ط¯ط±غŒط§ظپطھ ظˆ ظ¾ط±ط¯ط§ط®طھ ظ†ظ‚ط¯غŒ / ط¨ط§ظ†ع©غŒ"
         breadcrumbs={[
-          { label: "داشبورد", href: "/dashboard" },
-          { label: "حسابداری", href: "/dashboard/finance" },
-          { label: "خزانه" },
+          { label: "ط¯ط§ط´ط¨ظˆط±ط¯", href: "/dashboard" },
+          { label: "ط­ط³ط§ط¨ط¯ط§ط±غŒ", href: "/dashboard/finance" },
+          { label: "ط®ط²ط§ظ†ظ‡" },
         ]}
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={openCashDialog}>
                 <Landmark className="h-4 w-4 ml-1" />
-                حساب نقدی
+                ط­ط³ط§ط¨ ظ†ظ‚ط¯غŒ
               </Button>
               <Button size="sm" onClick={openNew}>
                 <Plus className="h-4 w-4 ml-1" />
-                سند جدید
+                ط³ظ†ط¯ ط¬ط¯غŒط¯
               </Button>
             </div>
           ) : undefined
@@ -559,71 +559,71 @@ export function TreasuryPage() {
 
       <div className="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3">
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">وضعیت</label>
+          <label className="text-xs text-muted-foreground">ظˆط¶ط¹غŒطھ</label>
           <select
             className="h-9 rounded-md border bg-background px-2 text-sm"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
-            <option value="">همه ({toFaDigits(statusCounts.all)})</option>
+            <option value="">ظ‡ظ…ظ‡ ({toFaDigits(statusCounts.all)})</option>
             <option value="DRAFT">
-              پیش‌نویس ({toFaDigits(statusCounts.DRAFT)})
+              ظ¾غŒط´â€Œظ†ظˆغŒط³ ({toFaDigits(statusCounts.DRAFT)})
             </option>
             <option value="POSTED">
-              ثبت‌شده ({toFaDigits(statusCounts.POSTED)})
+              ط«ط¨طھâ€Œط´ط¯ظ‡ ({toFaDigits(statusCounts.POSTED)})
             </option>
           </select>
         </div>
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">نوع</label>
+          <label className="text-xs text-muted-foreground">ظ†ظˆط¹</label>
           <select
             className="h-9 rounded-md border bg-background px-2 text-sm"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
           >
-            <option value="">همه</option>
-            <option value="RECEIPT">دریافت</option>
-            <option value="PAYMENT">پرداخت</option>
+            <option value="">ظ‡ظ…ظ‡</option>
+            <option value="RECEIPT">ط¯ط±غŒط§ظپطھ</option>
+            <option value="PAYMENT">ظ¾ط±ط¯ط§ط®طھ</option>
           </select>
         </div>
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">حساب نقدی</label>
+          <label className="text-xs text-muted-foreground">ط­ط³ط§ط¨ ظ†ظ‚ط¯غŒ</label>
           <select
             className="h-9 min-w-[140px] rounded-md border bg-background px-2 text-sm"
             value={cashFilter}
             onChange={(e) => setCashFilter(e.target.value)}
           >
-            <option value="">همه</option>
+            <option value="">ظ‡ظ…ظ‡</option>
             {(cashAccounts ?? []).map((c) => (
               <option key={c.cash_account_id} value={c.cash_account_id}>
-                {toFaDigits(c.code)} — {c.name}
+                {toFaDigits(c.code)} â€” {c.name}
               </option>
             ))}
           </select>
         </div>
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">از تاریخ</label>
+          <label className="text-xs text-muted-foreground">ط§ط² طھط§ط±غŒط®</label>
           <ShamsiDatePicker
             value={dateFrom}
             onChange={setDateFrom}
             className="h-9 w-[140px]"
-            placeholder="از"
+            placeholder="ط§ط²"
           />
         </div>
         <div className="space-y-1">
-          <label className="text-xs text-muted-foreground">تا تاریخ</label>
+          <label className="text-xs text-muted-foreground">طھط§ طھط§ط±غŒط®</label>
           <ShamsiDatePicker
             value={dateTo}
             onChange={setDateTo}
             className="h-9 w-[140px]"
-            placeholder="تا"
+            placeholder="طھط§"
           />
         </div>
         <div className="space-y-1 flex-1 min-w-[140px]">
-          <label className="text-xs text-muted-foreground">جستجو</label>
+          <label className="text-xs text-muted-foreground">ط¬ط³طھط¬ظˆ</label>
           <Input
             className="h-9"
-            placeholder="شماره، طرف حساب یا شرح…"
+            placeholder="ط´ظ…ط§ط±ظ‡طŒ ط·ط±ظپ ط­ط³ط§ط¨ غŒط§ ط´ط±ط­â€¦"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -632,25 +632,25 @@ export function TreasuryPage() {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div className="rounded-xl border bg-card px-3 py-2 space-y-0.5">
-          <div className="text-[11px] text-muted-foreground">تعداد</div>
+          <div className="text-[11px] text-muted-foreground">طھط¹ط¯ط§ط¯</div>
           <div className="font-mono text-sm font-medium">
             {toFaDigits(filteredTotals.count)}
           </div>
         </div>
         <div className="rounded-xl border bg-card px-3 py-2 space-y-0.5">
-          <div className="text-[11px] text-muted-foreground">جمع دریافت</div>
+          <div className="text-[11px] text-muted-foreground">ط¬ظ…ط¹ ط¯ط±غŒط§ظپطھ</div>
           <div className="font-mono text-sm font-medium text-emerald-700">
             {formatMoney(filteredTotals.receipt)}
           </div>
         </div>
         <div className="rounded-xl border bg-card px-3 py-2 space-y-0.5">
-          <div className="text-[11px] text-muted-foreground">جمع پرداخت</div>
+          <div className="text-[11px] text-muted-foreground">ط¬ظ…ط¹ ظ¾ط±ط¯ط§ط®طھ</div>
           <div className="font-mono text-sm font-medium text-rose-700">
             {formatMoney(filteredTotals.payment)}
           </div>
         </div>
         <div className="rounded-xl border bg-card px-3 py-2 space-y-0.5">
-          <div className="text-[11px] text-muted-foreground">خالص</div>
+          <div className="text-[11px] text-muted-foreground">ط®ط§ظ„طµ</div>
           <div className="font-mono text-sm font-medium">
             {formatMoney(filteredTotals.net)}
           </div>
@@ -660,29 +660,29 @@ export function TreasuryPage() {
       <div className="rounded-xl border bg-card overflow-x-auto">
         {isLoading ? (
           <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> بارگذاری…
+            <Loader2 className="h-4 w-4 animate-spin" /> ط¨ط§ط±ع¯ط°ط§ط±غŒâ€¦
           </div>
         ) : error ? (
           <div className="p-4 text-sm text-destructive">
-            خطا.{" "}
+            ط®ط·ط§.{" "}
             <button
               type="button"
               className="underline"
               onClick={() => void refetch()}
             >
-              تلاش مجدد
+              طھظ„ط§ط´ ظ…ط¬ط¯ط¯
             </button>
           </div>
         ) : !filtered.length ? (
           <div className="p-6 text-center space-y-3">
             <Wallet className="h-8 w-8 mx-auto text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">
-              سند خزانه‌ای ثبت نشده است.
+              ط³ظ†ط¯ ط®ط²ط§ظ†ظ‡â€Œط§غŒ ط«ط¨طھ ظ†ط´ط¯ظ‡ ط§ط³طھ.
             </p>
             {canManageOp ? (
               <Button size="sm" onClick={openNew}>
                 <Plus className="h-4 w-4 ml-1" />
-                ثبت اولین سند
+                ط«ط¨طھ ط§ظˆظ„غŒظ† ط³ظ†ط¯
               </Button>
             ) : null}
           </div>
@@ -690,14 +690,14 @@ export function TreasuryPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-right text-xs text-muted-foreground">
-                <th className="px-3 py-2 font-medium">شماره</th>
-                <th className="px-3 py-2 font-medium">تاریخ</th>
-                <th className="px-3 py-2 font-medium">نوع</th>
-                <th className="px-3 py-2 font-medium">وضعیت</th>
-                <th className="px-3 py-2 font-medium">حساب نقدی</th>
-                <th className="px-3 py-2 font-medium">طرف حساب</th>
-                <th className="px-3 py-2 font-medium">مبلغ</th>
-                <th className="px-3 py-2 font-medium">عملیات</th>
+                <th className="px-3 py-2 font-medium">ط´ظ…ط§ط±ظ‡</th>
+                <th className="px-3 py-2 font-medium">طھط§ط±غŒط®</th>
+                <th className="px-3 py-2 font-medium">ظ†ظˆط¹</th>
+                <th className="px-3 py-2 font-medium">ظˆط¶ط¹غŒطھ</th>
+                <th className="px-3 py-2 font-medium">ط­ط³ط§ط¨ ظ†ظ‚ط¯غŒ</th>
+                <th className="px-3 py-2 font-medium">ط·ط±ظپ ط­ط³ط§ط¨</th>
+                <th className="px-3 py-2 font-medium">ظ…ط¨ظ„ط؛</th>
+                <th className="px-3 py-2 font-medium">ط¹ظ…ظ„غŒط§طھ</th>
               </tr>
             </thead>
             <tbody>
@@ -707,7 +707,7 @@ export function TreasuryPage() {
                   className="border-b border-border/50 hover:bg-muted/40"
                 >
                   <td className="px-3 py-2 font-mono text-xs">
-                    {d.document_number ? toFaDigits(d.document_number) : "—"}
+                    {d.document_number ? toFaDigits(d.document_number) : "â€”"}
                   </td>
                   <td className="px-3 py-2 text-xs">
                     {formatJalaliDate(d.document_date)}
@@ -726,10 +726,10 @@ export function TreasuryPage() {
                     </span>
                   </td>
                   <td className="px-3 py-2 text-xs max-w-[140px] truncate">
-                    {cashLabel.get(d.cash_account_id) ?? "—"}
+                    {cashLabel.get(d.cash_account_id ?? "") ?? "â€”"}
                   </td>
                   <td className="px-3 py-2 text-xs max-w-[120px] truncate">
-                    {d.counterparty_name ?? "—"}
+                    {d.counterparty_name ?? "â€”"}
                   </td>
                   <td
                     className={
@@ -752,10 +752,10 @@ export function TreasuryPage() {
                         }}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 ml-1" />
-                        ثبت در دفتر
+                        ط«ط¨طھ ط¯ط± ط¯ظپطھط±
                       </Button>
                     ) : (
-                      <span className="text-[11px] text-muted-foreground">—</span>
+                      <span className="text-[11px] text-muted-foreground">â€”</span>
                     )}
                   </td>
                 </tr>
@@ -771,29 +771,29 @@ export function TreasuryPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>ثبت در دفتر کل</DialogTitle>
+            <DialogTitle>ط«ط¨طھ ط¯ط± ط¯ظپطھط± ع©ظ„</DialogTitle>
             <DialogDescription>
-              حساب مقابل را انتخاب کنید تا سند خزانه به دفتر منتقل شود.
+              ط­ط³ط§ط¨ ظ…ظ‚ط§ط¨ظ„ ط±ط§ ط§ظ†طھط®ط§ط¨ ع©ظ†غŒط¯ طھط§ ط³ظ†ط¯ ط®ط²ط§ظ†ظ‡ ط¨ظ‡ ط¯ظپطھط± ظ…ظ†طھظ‚ظ„ ط´ظˆط¯.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1 py-2">
-            <label className="text-xs text-muted-foreground">حساب مقابل</label>
+            <label className="text-xs text-muted-foreground">ط­ط³ط§ط¨ ظ…ظ‚ط§ط¨ظ„</label>
             <select
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={postOffset}
               onChange={(e) => setPostOffset(e.target.value)}
             >
-              <option value="">انتخاب…</option>
+              <option value="">ط§ظ†طھط®ط§ط¨â€¦</option>
               {postableAccounts.map((a) => (
                 <option key={a.account_id} value={a.account_id}>
-                  {toFaDigits(a.account_code)} — {a.name}
+                  {toFaDigits(a.account_code)} â€” {a.name}
                 </option>
               ))}
             </select>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPostTarget(null)}>
-              انصراف
+              ط§ظ†طµط±ط§ظپ
             </Button>
             <Button
               disabled={postMut.isPending || !postOffset}
@@ -805,7 +805,7 @@ export function TreasuryPage() {
                     offset_account_id: postOffset,
                   })
                   .then(() => {
-                    setMsg("سند در دفتر کل ثبت شد.");
+                    setMsg("ط³ظ†ط¯ ط¯ط± ط¯ظپطھط± ع©ظ„ ط«ط¨طھ ط´ط¯.");
                     setPostTarget(null);
                   })
                   .catch((e) => {
@@ -814,7 +814,7 @@ export function TreasuryPage() {
                         ? e.message
                         : e instanceof Error
                           ? e.message
-                          : "ثبت ناموفق بود"
+                          : "ط«ط¨طھ ظ†ط§ظ…ظˆظپظ‚ ط¨ظˆط¯"
                     );
                   });
               }}
@@ -822,7 +822,7 @@ export function TreasuryPage() {
               {postMut.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin ml-1" />
               ) : null}
-              تأیید ثبت
+              طھط£غŒغŒط¯ ط«ط¨طھ
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -887,32 +887,32 @@ function CashAccountDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>تعریف حساب نقدی / بانکی</DialogTitle>
+          <DialogTitle>طھط¹ط±غŒظپ ط­ط³ط§ط¨ ظ†ظ‚ط¯غŒ / ط¨ط§ظ†ع©غŒ</DialogTitle>
           <DialogDescription>
-            به یک حساب تفصیلی قابل‌ثبت در دفتر کل وصل می‌شود.
+            ط¨ظ‡ غŒع© ط­ط³ط§ط¨ طھظپطµغŒظ„غŒ ظ‚ط§ط¨ظ„â€Œط«ط¨طھ ط¯ط± ط¯ظپطھط± ع©ظ„ ظˆطµظ„ ظ…غŒâ€Œط´ظˆط¯.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 py-2">
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">کد</label>
+            <label className="text-xs text-muted-foreground">ع©ط¯</label>
             <Input
               className="h-9 font-mono"
               value={cashCode}
               onChange={(e) => setCashCode(e.target.value)}
-              placeholder="مثلاً ۱۰۰۱"
+              placeholder="ظ…ط«ظ„ط§ظ‹ غ±غ°غ°غ±"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">نام</label>
+            <label className="text-xs text-muted-foreground">ظ†ط§ظ…</label>
             <Input
               className="h-9"
               value={cashName}
               onChange={(e) => setCashName(e.target.value)}
-              placeholder="صندوق اصلی / بانک ملی"
+              placeholder="طµظ†ط¯ظˆظ‚ ط§طµظ„غŒ / ط¨ط§ظ†ع© ظ…ظ„غŒ"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">نوع</label>
+            <label className="text-xs text-muted-foreground">ظ†ظˆط¹</label>
             <select
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={cashKind}
@@ -925,16 +925,16 @@ function CashAccountDialog({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-muted-foreground">حساب دفتر کل</label>
+            <label className="text-xs text-muted-foreground">ط­ط³ط§ط¨ ط¯ظپطھط± ع©ظ„</label>
             <select
               className="h-9 w-full rounded-md border bg-background px-2 text-sm"
               value={cashGlId}
               onChange={(e) => setCashGlId(e.target.value)}
             >
-              <option value="">انتخاب…</option>
+              <option value="">ط§ظ†طھط®ط§ط¨â€¦</option>
               {postableAccounts.map((a) => (
                 <option key={a.account_id} value={a.account_id}>
-                  {toFaDigits(a.account_code)} — {a.name}
+                  {toFaDigits(a.account_code)} â€” {a.name}
                 </option>
               ))}
             </select>
@@ -945,11 +945,11 @@ function CashAccountDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            انصراف
+            ط§ظ†طµط±ط§ظپ
           </Button>
           <Button disabled={pending} onClick={onSave}>
             {pending ? <Loader2 className="h-4 w-4 animate-spin ml-1" /> : null}
-            ثبت حساب
+            ط«ط¨طھ ط­ط³ط§ط¨
           </Button>
         </DialogFooter>
       </DialogContent>

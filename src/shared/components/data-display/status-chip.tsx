@@ -1,7 +1,8 @@
-/**
+﻿/**
  * FE-P0-T12 — Status Chip (text + color; never color alone — UI-06 / UI-11)
  */
 
+import type { ReactNode } from "react";
 import { cn } from "@/shared/lib/utils";
 
 const toneClass: Record<string, string> = {
@@ -17,12 +18,17 @@ export type StatusChipTone = keyof typeof toneClass;
 
 export function StatusChip({
   label,
+  children,
   tone = "neutral",
   className,
+  status: _status,
 }: {
-  label: string;
+  label?: string;
+  children?: ReactNode;
   tone?: StatusChipTone;
   className?: string;
+  /** @deprecated ignored — some call sites pass status */
+  status?: string;
 }) {
   return (
     <span
@@ -32,7 +38,7 @@ export function StatusChip({
         className
       )}
     >
-      {label}
+      {children ?? label}
     </span>
   );
 }
