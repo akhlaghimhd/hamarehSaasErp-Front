@@ -92,6 +92,7 @@ function templateBody(payload: CreateProductTemplatePayload | UpdateProductTempl
   if ("create_default_variant" in payload && payload.create_default_variant != null)
     body.create_default_variant = payload.create_default_variant;
   if ("default_sku" in payload && payload.default_sku != null) body.default_sku = payload.default_sku;
+  if ("row_version" in payload && payload.row_version != null) body.row_version = payload.row_version;
   return body;
 }
 
