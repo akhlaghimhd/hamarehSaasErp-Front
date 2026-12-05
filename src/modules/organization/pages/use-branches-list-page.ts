@@ -43,7 +43,9 @@ function hasAuthContext(): boolean {
 }
 
 export function useBranchesListPage() {
-  const canView = usePermission(OrganizationPermissions.branchView) || usePermission(OrganizationPermissions.companyView);
+  const canBranchView = usePermission(OrganizationPermissions.branchView);
+  const canCompanyView = usePermission(OrganizationPermissions.companyView);
+  const canView = canBranchView || canCompanyView;
   const canCreate = usePermission(OrganizationPermissions.branchCreate);
   const canUpdate = usePermission(OrganizationPermissions.branchUpdate);
   const canDelete = usePermission(OrganizationPermissions.branchDelete);
