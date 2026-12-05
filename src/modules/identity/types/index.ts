@@ -63,6 +63,10 @@ export interface UserProfileDto {
   avatar_url?: string | null;
   gender?: GenderCode | null;
   birth_date?: string | null;
+  display_bio?: string | null;
+  description?: string | null;
+  national_id?: string | null;
+  address?: string | null;
   [key: string]: unknown;
 }
 

@@ -137,7 +137,7 @@ export function ProfileMePage() {
   }, [loadAvatar]);
 
   useEffect(() => {
-    setBioDraft(String(profile?.display_bio ?? profile?.description ?? ""));
+    setBioDraft(String(String(profile?.display_bio ?? profile?.description ?? "")));
   }, [profile?.display_bio, profile?.description]);
 
   const displayName = user
@@ -332,7 +332,7 @@ export function ProfileMePage() {
                   {!editingBio ? (
                     <div className="flex items-start gap-1.5">
                       <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm leading-snug text-muted-foreground">
-                        {(profile?.display_bio || profile?.description)?.trim() || (
+                        {String(profile?.display_bio || profile?.description || "").trim() || (
                           <span className="text-muted-foreground/55">
                             متن کوتاه زیر عکس…
                           </span>
@@ -343,7 +343,7 @@ export function ProfileMePage() {
                         className="shrink-0 rounded-md p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground"
                         onClick={() => {
                           setBioDraft(
-                            profile?.display_bio ?? profile?.description ?? ""
+                            String(profile?.display_bio ?? profile?.description ?? "")
                           );
                           setEditingBio(true);
                         }}
@@ -419,7 +419,7 @@ export function ProfileMePage() {
                 <FieldLine label="نام خانوادگی" value={user?.last_name ?? ""} />
                 <FieldLine
                   label="کد ملی"
-                  value={profile?.national_id ?? ""}
+                  value={String(profile?.national_id ?? "")}
                   dir="ltr"
                 />
                 <FieldLine
@@ -449,7 +449,7 @@ export function ProfileMePage() {
                 </div>
                 {profile?.address ? (
                   <div className="sm:col-span-2 lg:col-span-3">
-                    <FieldLine label="آدرس" value={profile.address} />
+                    <FieldLine label="آدرس" value={String(profile.address ?? "")} />
                   </div>
                 ) : null}
               </div>

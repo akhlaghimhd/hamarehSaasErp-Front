@@ -124,15 +124,25 @@ export type CreateCompanyPayload = {
   name: string;
   legal_name?: string | null;
   trade_name?: string | null;
+  company_type?: number | null;
   registration_number?: string | null;
+  registration_date?: string | null;
+  registration_place?: string | null;
+  incorporation_country_id?: string | null;
   economic_code?: string | null;
   tax_identifier?: string | null;
+  national_id?: string | null;
+  vat_registration?: string | null;
   is_active?: boolean;
   status?: number | null;
   is_primary?: boolean;
   parent_company_id?: string | null;
   entity_kind?: EntityKind | string | null;
+  base_currency_id?: string | null;
+  chart_of_accounts_id?: string | null;
+  default_consol_rate_type?: ConsolRateType | string | null;
 };
+
 
 export type UpdateCompanyPayload = CreateCompanyPayload & {
   row_version?: number;

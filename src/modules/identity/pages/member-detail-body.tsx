@@ -435,7 +435,7 @@ export function MemberDetailBody() {
                 <FieldLine label="موبایل" value={data.user?.mobile ?? ""} dir="ltr" />
                 <FieldLine label="ایمیل" value={data.user?.email ?? ""} dir="ltr" />
                 <FieldLine label="وضعیت عضویت" value={active ? "فعال" : "غیرفعال"} />
-                <FieldLine label="تاریخ عضویت" value={formatDate(data.joined_at ?? data.created_at)} />
+                <FieldLine label="تاریخ عضویت" value={formatDate((data.joined_at ?? data.created_at) as string | null | undefined)} />
               </div>
             )}
           </CardContent>
