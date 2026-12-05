@@ -16,7 +16,6 @@ const DropdownMenuContent = React.forwardRef<
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
-      dir="rtl"
       sideOffset={sideOffset}
       align="end"
       className={cn(

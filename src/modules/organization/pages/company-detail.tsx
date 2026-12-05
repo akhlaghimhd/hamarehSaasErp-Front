@@ -177,8 +177,8 @@ export function CompanyDetailPage() {
     if (!companyId) return;
     try {
       await updateCompany.mutateAsync({
-        id: companyId,
-        body: {
+        companyId,
+        payload: {
           code: values.code.trim(),
           ref_code: (() => {
             const r = (values.ref_code || "").trim().toUpperCase();
@@ -521,9 +521,9 @@ export function CompanyDetailPage() {
         </CollapsibleSection>
       ) : null}
 
-      <CompanyAddressContactPanel companyId={companyId} canUpdate={canUpdate && !isDeleted} />
-      <CompanyOwnershipPanel companyId={companyId} canUpdate={canUpdate && !isDeleted} />
-      <CompanyExtendedPanels companyId={companyId} canUpdate={canUpdate && !isDeleted} />
+      <CompanyAddressContactPanel companyId={companyId} readOnly={!(canUpdate && !isDeleted)} />
+      <CompanyOwnershipPanel companyId={companyId} readOnly={!(canUpdate && !isDeleted)} />
+      <CompanyExtendedPanels companyId={companyId} readOnly={!(canUpdate && !isDeleted)} />
 
       <Sheet open={editOpen} onOpenChange={handleEditOpenChange}>
         <SheetContent

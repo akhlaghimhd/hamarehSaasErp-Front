@@ -526,6 +526,21 @@ export const ownershipService = {
     const env = await apiPost(organizationPaths.companyOwnerships(companyId), payload);
     return unwrapData<OwnershipDto>(env);
   },
+
+  async update(
+    id: string,
+    payload: {
+      owner_kind?: string;
+      owner_company_id?: string | null;
+      owner_display_name?: string | null;
+      owner_identifier?: string | null;
+      ownership_percent: number;
+      relation_type?: string;
+    }
+  ) {
+    const env = await apiPut(organizationPaths.ownership(id), payload);
+    return unwrapData<OwnershipDto>(env);
+  },
   async softDelete(id: string) {
     await apiDelete(organizationPaths.ownership(id));
   },

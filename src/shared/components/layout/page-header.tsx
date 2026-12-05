@@ -26,7 +26,7 @@ export function PageHeader({
   className,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   actions?: ReactNode;
   breadcrumbs?: BreadcrumbItem[];
   /** Explicit parent path. If omitted, uses last breadcrumb that has href. */

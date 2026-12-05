@@ -123,7 +123,7 @@ export function ProductDetailPage() {
     try {
       const updated = await productCatalogService.updateTemplate(template.product_template_id, {
         name: form.name.trim(),
-        description: form.description.trim() || null,
+        description: form.description.trim() || undefined,
         product_category_id: form.categoryId || undefined,
         is_stockable: form.isStockable,
         is_sellable: form.isSellable,
@@ -293,7 +293,7 @@ export function ProductDetailPage() {
         ) : null}
         {tab === "variants" ? (
           <div className="rounded-xl border border-border/70 bg-card p-5">
-            <VariantsPanel template={template} showMatrix />
+            <VariantsPanel template={template} />
           </div>
         ) : null}
         {tab === "pricing" ? <ProductPricingPanel template={template} /> : null}
