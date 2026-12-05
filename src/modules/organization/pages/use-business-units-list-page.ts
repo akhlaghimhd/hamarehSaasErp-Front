@@ -39,8 +39,12 @@ function hasAuthContext(): boolean {
 
 export function useBusinessUnitsListPage() {
   const qc = useQueryClient();
-  const canView = usePermission(OrganizationPermissions.businessUnitView) || usePermission(OrganizationPermissions.companyView);
-  const canManage = usePermission(OrganizationPermissions.businessUnitManage) || usePermission(OrganizationPermissions.companyUpdate);
+  const canBuView = usePermission(OrganizationPermissions.businessUnitView);
+  const canCompanyView = usePermission(OrganizationPermissions.companyView);
+  const canView = canBuView || canCompanyView;
+  const canBuManage = usePermission(OrganizationPermissions.businessUnitManage);
+  const canCompanyUpdate = usePermission(OrganizationPermissions.companyUpdate);
+  const canManage = canBuManage || canCompanyUpdate;
   const { enabled: hasMultiBu, isLoading: multiBuPackLoading } = useFeaturePackEnabled(
     FEATURE_PACK_CODES.multiBusinessUnit
   );
