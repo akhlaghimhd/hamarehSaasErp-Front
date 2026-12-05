@@ -17,7 +17,6 @@ import {
   lifecycleLabel,
   type ProductCategoryDto,
   type ProductTemplateDto,
-  type ProductVariantDto,
 } from "../types";
 import { usePermission } from "@/auth";
 import { PageHeader } from "@/shared/components/layout/page-header";
@@ -67,6 +66,9 @@ const PERM_DELETE = "product-catalog.template.delete";
 type LifeFilter = "all" | "1" | "2" | "3" | "4";
 type KindFilter = "all" | ProductKind;
 
+/** Template list row may include variants_count from API withCount. */
+type TemplateListRow = ProductTemplateDto & { variants_count?: number };
+
 type CreateForm = {
   kind: ProductKind;
   code: string;
@@ -89,8 +91,7 @@ export function ProductTemplatesListPage() {
   const canCreate = usePermission(PERM_CREATE);
   const canDelete = usePermission(PERM_DELETE);
 
-  const [rows, setRows] = useState<ProductTemplateDto[]>([]);
-  const [variants, setVariants] = useState<ProductVariantDto[]>([]);
+  const [rows, setRows] = useState<TemplateListRow[]>([]);
   const [categories, setCategories] = useState<ProductCategoryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,20 +104,19 @@ export function ProductTemplatesListPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<ProductTemplateDto | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TemplateListRow | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [t, v, c] = await Promise.all([
+      // Do not fetch all tenant SKUs here — listTemplates includes variants_count.
+      const [t, c] = await Promise.all([
         productCatalogService.listTemplates(),
-        productCatalogService.listVariants().catch(() => [] as ProductVariantDto[]),
         productCatalogService.listCategories().catch(() => [] as ProductCategoryDto[]),
       ]);
-      setRows(t);
-      setVariants(v);
+      setRows(t as TemplateListRow[]);
       setCategories(c);
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : "بارگذاری کاتالوگ ناموفق بود.");
@@ -139,13 +139,13 @@ export function ProductTemplatesListPage() {
     });
   }, [rows, query, lifeFilter, kindFilter]);
 
-  const variantCount = (tid: string) =>
-    variants.filter((v) => v.product_template_id === tid).length;
+  const variantCount = (row: TemplateListRow) =>
+    typeof row.variants_count === "number" ? row.variants_count : 0;
 
   const categoryName = (id?: string | null) =>
     categories.find((c) => c.product_category_id === id)?.name;
 
-  const openDetail = (row: ProductTemplateDto) => {
+  const openDetail = (row: TemplateListRow) => {
     setProductFocus(row.product_template_id);
     router.push(PRODUCT_DETAIL_HREF);
   };
@@ -335,7 +335,7 @@ export function ProductTemplatesListPage() {
                     <TableCell className="text-muted-foreground">
                       {categoryName(row.product_category_id) || "—"}
                     </TableCell>
-                    <TableCell>{toFaDigits(String(variantCount(row.product_template_id)))}</TableCell>
+                    <TableCell>{toFaDigits(String(variantCount(row)))}</TableCell>
                     {canDelete ? (
                       <TableCell
                         onClick={(e) => {
