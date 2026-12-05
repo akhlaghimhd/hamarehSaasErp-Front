@@ -269,7 +269,7 @@ export default function AccessibilityGuidePage() {
               <span aria-hidden>×</span>
             </button>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              <code className="rounded bg-muted px-1">aria-label="بستن پنل"</code>
+              <code className="rounded bg-muted px-1">{'aria-label="بستن پنل"'}</code>
             </p>
           </div>
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4">

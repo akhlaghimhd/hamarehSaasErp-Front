@@ -317,7 +317,7 @@ export default function FoundationsGuidePage() {
             </li>
             <li>
               <strong className="text-foreground">نمایشی (D):</strong> Phosphor{" "}
-              <code className="rounded bg-muted px-1">weight="duotone"</code> فقط Empty / Hero /
+              <code className="rounded bg-muted px-1">{'weight="duotone"'}</code> فقط Empty / Hero /
               Onboarding.
             </li>
             <li>

@@ -73,7 +73,7 @@ export default function IconLabPage() {
             سطح۱، Page Header، کارت ماژول.
           </li>
           <li>
-            <strong className="text-foreground">Duotone:</strong> فقط Phosphor weight="duotone" در
+            <strong className="text-foreground">Duotone:</strong> فقط Phosphor {'weight="duotone"'} در
             Empty State، Hero، Onboarding.
           </li>
           <li>

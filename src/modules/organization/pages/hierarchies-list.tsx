@@ -88,12 +88,12 @@ function hasAuthContext(): boolean {
 
 export function HierarchiesListPage() {
   const qc = useQueryClient();
-  const canView =
-    usePermission(OrganizationPermissions.hierarchyView) ||
-    usePermission(OrganizationPermissions.companyView);
-  const canManage =
-    usePermission(OrganizationPermissions.hierarchyManage) ||
-    usePermission(OrganizationPermissions.companyUpdate);
+  const canHierarchyView = usePermission(OrganizationPermissions.hierarchyView);
+  const canCompanyView = usePermission(OrganizationPermissions.companyView);
+  const canView = canHierarchyView || canCompanyView;
+  const canHierarchyManage = usePermission(OrganizationPermissions.hierarchyManage);
+  const canCompanyUpdate = usePermission(OrganizationPermissions.companyUpdate);
+  const canManage = canHierarchyManage || canCompanyUpdate;
   const { enabled: hasCustomHierarchy, isLoading: customPackLoading } = useFeaturePackEnabled(
     FEATURE_PACK_CODES.customOrgHierarchy
   );
