@@ -198,14 +198,24 @@ apiClient.interceptors.response.use(
       }
     }
 
-    const errors =
+    const rawErrors =
       data && data.errors && typeof data.errors === "object"
         ? (data.errors as Record<string, string[] | string>)
         : undefined;
 
+    // Normalize Laravel-style string|string[] field errors to string[].
+    const errors: Record<string, string[]> | undefined = rawErrors
+      ? Object.fromEntries(
+          Object.entries(rawErrors).map(([key, value]) => [
+            key,
+            Array.isArray(value) ? value.map(String) : [String(value)],
+          ])
+        )
+      : undefined;
+
     const rawMessage =
       data && typeof data.message === "string" ? data.message : undefined;
-    const message = humanizeApiMessage(rawMessage, status, errors);
+    const message = humanizeApiMessage(rawMessage, status, rawErrors);
 
     return Promise.reject(
       new ApiClientError({
