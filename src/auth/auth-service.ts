@@ -47,7 +47,7 @@ export type LoginResult =
       user: AuthUser;
     };
 
-function unwrapData<T extends Record<string, unknown>>(envelope: unknown): T {
+function unwrapData<T>(envelope: unknown): T {
   if (envelope && typeof envelope === "object" && "data" in envelope) {
     return (envelope as ApiSuccessResponse<T>).data;
   }
@@ -186,7 +186,11 @@ export const authService = {
       body.force_resend = true;
     }
     const envelope = await apiPost(OTP_REQUEST_PATH, body);
-    return unwrapData(envelope);
+    return unwrapData<{
+      expires_in: number;
+      resend_available_in: number;
+      debug_code?: string;
+    }>(envelope);
   },
 
   async verifyOtp(mobile: string, code: string): Promise<LoginResult> {
@@ -275,7 +279,11 @@ export const authService = {
     const body: Record<string, unknown> = { mobile: mobile.trim() };
     if (reg?.forceResend) body.force_resend = true;
     const envelope = await apiPost(FORGOT_REQUEST_PATH, body);
-    return unwrapData(envelope);
+    return unwrapData<{
+      expires_in: number;
+      resend_available_in: number;
+      debug_code?: string;
+    }>(envelope);
   },
 
   async forgotPasswordConfirm(
