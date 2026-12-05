@@ -356,6 +356,10 @@ export function AssignRolesCard({ userId, tenantUserId: _tenantUserId, canMutate
       return;
     }
     try {
+      if (!userId) {
+        toast.error("شناسه کاربر مشخص نیست.");
+        return;
+      }
       const result = await assignMutation.mutateAsync({
         userId,
         roleIds: Array.from(selected),
