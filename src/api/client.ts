@@ -28,8 +28,12 @@ import axios, {
 import { ApiClientError, type ApiErrorResponse } from "./types";
 import { tokenStorage } from "./token-storage";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+/**
+ * Prefer same-origin `/api/v1` so the browser never cross-origin-preflights.
+ * next.config.ts rewrites that path to the Laravel container (API_PROXY_TARGET).
+ * Override with NEXT_PUBLIC_API_BASE_URL only when you intentionally call the API host directly.
+ */
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "/api/v1";
 
 /** Header name locked by Backend TenantContextMiddleware. */
 export const TENANT_HEADER = "X-Tenant-ID";
