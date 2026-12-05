@@ -78,7 +78,7 @@ function parseAmount(raw: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function isChequeOverdue(c: { due_date: string; status: string }): boolean {
+function isChequeOverdue(c: { due_date?: string | null; status: string }): boolean {
   if (["CLEARED", "CANCELLED"].includes(c.status)) return false;
   if (!c.due_date) return false;
   const due = new Date(c.due_date + "T00:00:00");
