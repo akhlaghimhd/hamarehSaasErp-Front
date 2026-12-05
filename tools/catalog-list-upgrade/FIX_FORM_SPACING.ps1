@@ -1,4 +1,4 @@
-# Safe form spacing densify — restore good file then exact string replaces only (no destructive regex)
+# Safe form spacing densify - restore good file then exact string replaces only
 $ErrorActionPreference = "Stop"
 $root = git rev-parse --show-toplevel 2>$null
 if (-not $root) { $root = (Get-Location).Path }
@@ -19,9 +19,9 @@ function Apply([string]$from, [string]$to) {
   if ($script:t.Contains($from)) {
     $script:t = $script:t.Replace($from, $to)
     $script:n++
-    Write-Host "ok: $($from.Substring(0, [Math]::Min(50, $from.Length)))"
+    Write-Host ("ok: " + $from.Substring(0, [Math]::Min(50, $from.Length)))
   } else {
-    Write-Host "skip: $($from.Substring(0, [Math]::Min(50, $from.Length)))"
+    Write-Host ("skip: " + $from.Substring(0, [Math]::Min(50, $from.Length)))
   }
 }
 
@@ -74,12 +74,12 @@ if ($t.Contains($oldCat)) {
 
 $open = ([regex]::Matches($t, '\{')).Count
 $close = ([regex]::Matches($t, '\}')).Count
-if ($open -ne $close) { throw "Brace mismatch $open vs $close — abort" }
-if (-not $t.TrimEnd().EndsWith('}')) { throw 'File does not end with } — abort' }
+if ($open -ne $close) { throw ("Brace mismatch " + $open + " vs " + $close) }
+if (-not $t.TrimEnd().EndsWith('}')) { throw 'File does not end with closing brace' }
 
 [IO.File]::WriteAllText((Resolve-Path $f).Path, $t, [Text.UTF8Encoding]::new($false))
-Write-Host "Done n=$n size=$((Get-Item $f).Length)"
+Write-Host ("Done n=" + $n + " size=" + (Get-Item $f).Length)
 git add $f
 git commit -m "fix(ui): densify product-catalog create form spacing (safe)"
 git push origin develop
-Write-Host "OK. Restart pnpm dev + Ctrl+Shift+R"
+Write-Host "OK. Restart pnpm dev and hard-refresh"
