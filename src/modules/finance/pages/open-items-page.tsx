@@ -76,7 +76,9 @@ function parseAmount(raw: string): number {
 
 type OpenRow = OpenItemDto & {
   side?: string;
+  status?: string;
   counterparty_name?: string | null;
+  party_name?: string | null;
   document_number?: string | null;
   due_date?: string | null;
   description?: string | null;
