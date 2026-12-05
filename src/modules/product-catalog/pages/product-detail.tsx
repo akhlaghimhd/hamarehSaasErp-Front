@@ -138,6 +138,8 @@ export function ProductDetailPage() {
         base_uom_code: form.baseUom || undefined,
         tax_category_code: form.taxCategory || undefined,
         default_fulfillment_profile: form.fulfillment,
+        // Enable backend optimistic lock when version is known.
+        ...(typeof template.row_version === "number" ? { row_version: template.row_version } : {}),
       });
       setTemplate(updated);
       setForm(formFromRow(updated));
