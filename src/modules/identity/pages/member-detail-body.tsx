@@ -446,7 +446,7 @@ export function MemberDetailBody() {
       <AssignScopesCard tenantUserId={data.tenant_user_id} canMutate={canUpdateOp} />
 
       {canViewHistory ? (
-        <MembershipHistoryPanel tenantUserId={data.tenant_user_id} query={historyQuery} />
+        <MembershipHistoryPanel items={historyQuery.data} isLoading={historyQuery.isLoading} isError={historyQuery.isError} />
       ) : null}
 
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>

@@ -226,7 +226,7 @@ export type ConsolRunDto = {
 };
 
 export const businessUnitService = {
-  async list(): Promise<BusinessUnitDto[]> {
+  async list(_params?: { membership?: string }): Promise<BusinessUnitDto[]> {
     const env = await apiGet(organizationPaths.businessUnits);
     return asArray(unwrapData(env));
   },
@@ -265,18 +265,51 @@ export const businessUnitService = {
   },
   async assignCompany(
     buId: string,
-    payload: { company_id: string; is_primary?: boolean }
+    companyIdOrPayload: string | { company_id: string; is_primary?: boolean },
+    isPrimary?: boolean
   ) {
+    const payload =
+      typeof companyIdOrPayload === "string"
+        ? { company_id: companyIdOrPayload, is_primary: isPrimary }
+        : companyIdOrPayload;
     const env = await apiPost(organizationPaths.businessUnitCompanies(buId), payload);
     return unwrapData(env);
   },
+
   async unassignCompany(buId: string, companyId: string) {
     await apiDelete(organizationPaths.businessUnitCompany(buId, companyId));
+  },
+  async syncCompanies(
+    buId: string,
+    companyIds: string[],
+    primaryCompanyId?: string | null
+  ): Promise<{ attached: number; detached: number }> {
+    const current = await this.show(buId);
+    const linked = new Set(
+      ((current as { company_assignments?: { company_id: string }[] }).company_assignments ?? []).map(
+        (a) => a.company_id
+      )
+    );
+    let attached = 0;
+    let detached = 0;
+    for (const cid of companyIds) {
+      if (!linked.has(cid)) {
+        await this.assignCompany(buId, cid, !!primaryCompanyId && cid === primaryCompanyId);
+        attached += 1;
+      }
+    }
+    for (const cid of linked) {
+      if (!companyIds.includes(cid)) {
+        await this.unassignCompany(buId, cid);
+        detached += 1;
+      }
+    }
+    return { attached, detached };
   },
 };
 
 export const hierarchyService = {
-  async list(): Promise<HierarchyDto[]> {
+  async list(_params?: { membership?: string }): Promise<HierarchyDto[]> {
     const env = await apiGet(organizationPaths.hierarchies);
     return asArray(unwrapData(env));
   },
@@ -317,7 +350,7 @@ export const hierarchyService = {
     const env = await apiPatch(organizationPaths.hierarchyActive(id), { is_active });
     return unwrapData<HierarchyDto>(env);
   },
-  async listNodes(hierarchyId: string): Promise<HierarchyNodeDto[]> {
+  async listNodes(hierarchyId: string, _params?: { membership?: string }): Promise<HierarchyNodeDto[]> {
     const env = await apiGet(organizationPaths.hierarchyNodes(hierarchyId));
     return asArray(unwrapData(env));
   },
@@ -361,6 +394,16 @@ export const hierarchyService = {
   async rebuild() {
     const env = await apiPost(organizationPaths.hierarchyRebuild, {});
     return unwrapData(env);
+  },
+  async bulkNodes(
+    ids: string[],
+    action: "activate" | "deactivate" | "delete"
+  ): Promise<void> {
+    for (const id of ids) {
+      if (action === "activate") await this.setNodeActive(id, true);
+      else if (action === "deactivate") await this.setNodeActive(id, false);
+      else await this.softDeleteNode(id);
+    }
   },
 };
 

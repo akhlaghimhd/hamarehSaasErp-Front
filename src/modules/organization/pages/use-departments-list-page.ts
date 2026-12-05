@@ -212,7 +212,7 @@ export function useDepartmentsListPage() {
 
   const invalidateDeptLists = (companyId?: string) => {
     void qc.invalidateQueries({ queryKey: ["organization", "departments"] });
-    void qc.invalidateQueries({ queryKey: departmentsQueryKey });
+    void qc.invalidateQueries({ queryKey: departmentsQueryKey as unknown as readonly unknown[] });
     if (companyId)
       void qc.invalidateQueries({ queryKey: ["organization", "companies", companyId, "departments"] });
   };

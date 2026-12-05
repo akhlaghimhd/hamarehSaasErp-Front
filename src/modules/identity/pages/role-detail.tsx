@@ -96,12 +96,12 @@ export function RoleDetailPage() {
   };
 
   const permsByModule = useMemo(() => {
-    const map = new Map<string, NonNullable<typeof allPerms>>();
+    const map = new Map<string, any[]>();
     for (const p of allPerms ?? []) {
       const mod = localizeModuleName(p.module_name);
       const list = map.get(mod) ?? [];
       list.push(p);
-      map.set(mod, list as typeof allPerms);
+      map.set(mod, list);
     }
     return Array.from(map.entries()).sort((a, b) =>
       a[0].localeCompare(b[0], "fa")

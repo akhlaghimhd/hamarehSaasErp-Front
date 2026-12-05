@@ -64,7 +64,7 @@ function selectionState(
   return "none";
 }
 
-export function AssignScopesCard({ tenantUserId }: { tenantUserId: string }) {
+export function AssignScopesCard({ tenantUserId, canMutate: _canMutate }: { tenantUserId: string; canMutate?: boolean }) {
   const canView = usePermission(IdentityPermissions.scopeView);
   const canAssign = usePermission(IdentityPermissions.scopeAssign);
   const { data: allScopes, isLoading: loadingAll } = useScopes();

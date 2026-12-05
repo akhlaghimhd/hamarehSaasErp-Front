@@ -137,7 +137,7 @@ export function ProfileMePage() {
   }, [loadAvatar]);
 
   useEffect(() => {
-    setBioDraft(profile?.display_bio ?? profile?.description ?? "");
+    setBioDraft(String(profile?.display_bio ?? profile?.description ?? ""));
   }, [profile?.display_bio, profile?.description]);
 
   const displayName = user

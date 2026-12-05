@@ -8,7 +8,7 @@ function memberDisplayName(row: TenantUserDto): string {
   const u = row.user;
   if (!u) return "—";
   const name = [u.first_name, u.last_name].filter(Boolean).join(" ").trim();
-  return name || u.email || "—";
+  return String(name || u.email || "—");
 }
 
 /** تاریخ شمسی با ارقام فارسی */
@@ -110,7 +110,7 @@ export async function exportMembersExcel(rows: TenantUserDto[]) {
       r.user?.mobile ?? "",
       Number(r.status) === 1 ? "فعال" : "غیرفعال",
       r.is_owner ? "بله" : "خیر",
-      r.created_at ? formatJalaliDate(r.created_at) : "",
+      r.created_at ? formatJalaliDate(String(r.created_at)) : "",
     ]);
   }
   const stamp = formatJalaliDate(new Date().toISOString()).replace(/\//g, "-");
@@ -186,7 +186,7 @@ export function exportMembersPdf(rows: TenantUserDto[]) {
         escapeHtml(r.user?.mobile ? toFaDigits(r.user.mobile) : "—"),
         Number(r.status) === 1 ? "فعال" : "غیرفعال",
         r.is_owner ? "بله" : "خیر",
-        escapeHtml(formatJalaliDate(r.created_at)),
+        escapeHtml(formatJalaliDate(r.created_at ? String(r.created_at) : undefined)),
       ];
       return `<tr>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
     })

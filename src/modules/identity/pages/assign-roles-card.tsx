@@ -228,7 +228,7 @@ function RoleTreeRow({
   );
 }
 
-export function AssignRolesCard({ userId }: { userId: string }) {
+export function AssignRolesCard({ userId, tenantUserId: _tenantUserId, canMutate: _canMutate, isSelf: _isSelf }: { userId?: string; tenantUserId?: string; canMutate?: boolean; isSelf?: boolean }) {
   const qc = useQueryClient();
   const canAssign = usePermission(IdentityPermissions.roleAssign);
   const { data: allRoles, isLoading: loadingAll } = useRoles();

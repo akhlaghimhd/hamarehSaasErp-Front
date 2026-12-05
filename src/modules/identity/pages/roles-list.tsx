@@ -833,9 +833,8 @@ export function RolesListPage() {
           open={createOpen}
           onOpenChange={setCreateOpen}
           defaultParentId={defaultParentId}
-          roles={rows}
-          onCreated={(id) => {
-            setSelectedId(id);
+          onCreated={(role) => {
+            setSelectedId(role.tenant_role_id);
             void refetch();
           }}
         />

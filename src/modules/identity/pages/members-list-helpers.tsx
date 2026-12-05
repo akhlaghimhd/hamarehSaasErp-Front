@@ -119,7 +119,7 @@ export function fdt(v?: string | null) {
 
 export function lastChangeAt(r: TenantUserDto): string | null {
   if (r.deleted_at) return r.deleted_at as string;
-  return r.updated_at ?? r.created_at ?? null;
+  return (r.updated_at as string | null | undefined) ?? (r.created_at as string | null | undefined) ?? null;
 }
 
 export function isRecent(iso?: string | null, days = RECENT_DAYS): boolean {

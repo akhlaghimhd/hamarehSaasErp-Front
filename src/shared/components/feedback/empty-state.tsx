@@ -1,8 +1,9 @@
-/**
+﻿/**
  * FE-P0 — Empty state pattern (Operational Rules / UI-06 aligned).
  */
 
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { Inbox } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/components/ui/button";
@@ -13,6 +14,7 @@ export function EmptyState({
   description,
   actionLabel,
   onAction,
+  action,
   className,
 }: {
   icon?: LucideIcon;
@@ -20,6 +22,7 @@ export function EmptyState({
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
+  action?: ReactNode;
   className?: string;
 }) {
   return (
@@ -39,8 +42,10 @@ export function EmptyState({
           <p className="max-w-sm text-xs text-muted-foreground">{description}</p>
         ) : null}
       </div>
-      {actionLabel && onAction ? (
-        <Button size="sm" onClick={onAction}>
+      {action ? (
+        action
+      ) : actionLabel ? (
+        <Button type="button" variant="outline" size="sm" onClick={onAction}>
           {actionLabel}
         </Button>
       ) : null}
