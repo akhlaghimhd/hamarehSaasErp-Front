@@ -691,8 +691,8 @@ export function ProductTemplatesListPage() {
               حداقل کد و نام کافی است. جزئیات کامل بعداً در صفحه محصول.
             </SheetDescription>
           </SheetHeader>
-          <div className="flex-1 space-y-3 overflow-y-auto py-4">
-            <div className="space-y-1.5">
+          <div className="flex-1 space-y-2 overflow-y-auto px-1 py-2">
+            <div className="space-y-1">
               <Label>نوع محصول</Label>
               <Select value={form.kind} onValueChange={(v) => applyKind(v as ProductKind)}>
                 <SelectTrigger>
@@ -706,12 +706,12 @@ export function ProductTemplatesListPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] leading-tight text-muted-foreground">
                 {PRODUCT_KIND_OPTIONS.find((o) => o.value === form.kind)?.hint}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+              <div className="space-y-1">
                 <Label>
                   کد <span className="text-destructive">*</span>
                 </Label>
@@ -724,7 +724,7 @@ export function ProductTemplatesListPage() {
                   }}
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <Label>SKU پیش‌فرض</Label>
                 <Input
                   className="font-mono"
@@ -737,7 +737,7 @@ export function ProductTemplatesListPage() {
                 />
               </div>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label>
                 نام <span className="text-destructive">*</span>
               </Label>
@@ -749,7 +749,7 @@ export function ProductTemplatesListPage() {
                 }}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label>توضیح کوتاه</Label>
               <Input
                 value={form.description}
@@ -759,7 +759,7 @@ export function ProductTemplatesListPage() {
                 }}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label>دسته</Label>
               <Select
                 value={form.categoryId || "__none__"}
@@ -790,14 +790,14 @@ export function ProductTemplatesListPage() {
                   type="button"
                   variant="secondary"
                   size="sm"
-                  disabled={creatingCat}
+                  className="h-9 shrink-0"`n                  disabled={creatingCat}
                   onClick={() => void onCreateInlineCategory()}
                 >
                   {creatingCat ? <Loader2 className="h-4 w-4 animate-spin" /> : "ایجاد"}
                 </Button>
               </div>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <Label>واحد پایه</Label>
               <Select
                 value={form.baseUom}
@@ -818,7 +818,7 @@ export function ProductTemplatesListPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-wrap gap-3 text-sm">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-sm">
               {(
                 [
                   ["isSellable", "قابل فروش"],
@@ -841,7 +841,7 @@ export function ProductTemplatesListPage() {
             </div>
             {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
           </div>
-          <SheetFooter className="gap-2">
+          <SheetFooter className="mt-2 gap-2 border-t border-border/40 pt-3">
             <Button variant="outline" disabled={saving} onClick={closeDrawer}>
               انصراف
             </Button>
