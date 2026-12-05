@@ -177,8 +177,15 @@ export interface ChequeDto {
   cheque_number: string;
   amount: number | string;
   status: string;
+  direction: "IN" | "OUT" | string;
   due_date?: string | null;
   bank_name?: string | null;
+  payee_name?: string | null;
+  payer_name?: string | null;
+  drawer_name?: string | null;
+  issue_date?: string | null;
+  cash_account_id?: string | null;
+  description?: string | null;
 }
 
 export interface OpenItemDto {
