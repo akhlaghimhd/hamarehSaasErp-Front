@@ -32,13 +32,14 @@ import {
 const PERM_VIEW = "product-catalog.template.view";
 const PERM_UPDATE = "product-catalog.template.update";
 
-type TabId = "overview" | "attributes" | "variants" | "pricing";
+type TabId = "overview" | "attributes" | "variants" | "pricing" | "links";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "کلیات" },
   { id: "attributes", label: "ویژگی‌ها" },
   { id: "variants", label: "واحدهای فروش" },
   { id: "pricing", label: "قیمت" },
+  { id: "links", label: "لینک‌ها" },
 ];
 
 function TabPanelSkeleton() {
@@ -65,6 +66,11 @@ const VariantsPanel = dynamic(
 const ProductPricingPanel = dynamic(
   () =>
     import("../components/product-pricing-panel").then((m) => m.ProductPricingPanel),
+  { ssr: false, loading: () => <TabPanelSkeleton /> }
+);
+
+const ProductLinksPanel = dynamic(
+  () => import("../components/product-links-panel").then((m) => m.ProductLinksPanel),
   { ssr: false, loading: () => <TabPanelSkeleton /> }
 );
 
@@ -138,7 +144,6 @@ export function ProductDetailPage() {
         base_uom_code: form.baseUom || undefined,
         tax_category_code: form.taxCategory || undefined,
         default_fulfillment_profile: form.fulfillment,
-        // Enable backend optimistic lock when version is known.
         ...(typeof template.row_version === "number" ? { row_version: template.row_version } : {}),
       });
       setTemplate(updated);
@@ -297,6 +302,17 @@ export function ProductDetailPage() {
           </div>
         ) : null}
         {tab === "pricing" ? <ProductPricingPanel template={template} /> : null}
+        {tab === "links" ? (
+          <div className="rounded-xl border border-border/70 bg-card p-5">
+            <ProductLinksPanel
+              template={template}
+              onTemplatePatched={(row) => {
+                setTemplate(row);
+                setForm(formFromRow(row));
+              }}
+            />
+          </div>
+        ) : null}
       </div>
 
       <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}>
