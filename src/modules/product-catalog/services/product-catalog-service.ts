@@ -238,10 +238,28 @@ export const productCatalogService = {
     return asArray(unwrapData(envelope));
   },
 
+  /** Backward compatible: callers with one arg still work (empty body). */
   async generateVariants(
-    templateId: string
-  ): Promise<{ created: number; skipped: number; variants?: ProductVariantDto[] }> {
-    const envelope = await apiPost(productCatalogPaths.generateVariants(templateId), {});
+    templateId: string,
+    options?: {
+      barcode_from_sku?: boolean;
+      min_order_qty?: number | null;
+      order_multiple?: number | null;
+      max_combos?: number;
+      offset?: number;
+      limit?: number;
+      async?: boolean;
+    }
+  ): Promise<{
+    created?: number;
+    skipped?: number;
+    variants?: ProductVariantDto[];
+    queued?: boolean;
+  }> {
+    const envelope = await apiPost(
+      productCatalogPaths.generateVariants(templateId),
+      options ?? {}
+    );
     return unwrapData(envelope);
   },
 
@@ -266,5 +284,70 @@ export const productCatalogService = {
 
   async deleteVariantImage(imageId: string): Promise<void> {
     await apiDelete(productCatalogPaths.variantImage(imageId));
+  },
+
+  async getManufacturingSummary(templateId: string): Promise<{
+    bom_count: number;
+    active_bom_count: number;
+    production_order_count: number;
+    manufacturing_module_present: boolean;
+  }> {
+    const envelope = await apiGet(productCatalogPaths.manufacturingSummary(templateId));
+    return unwrapData(envelope);
+  },
+
+  async listBomVersions(templateId: string): Promise<Array<Record<string, unknown>>> {
+    const envelope = await apiGet(productCatalogPaths.bomVersions(templateId));
+    return asArray(unwrapData(envelope));
+  },
+
+  async getPricingSummary(
+    templateId: string,
+    companyId?: string | null
+  ): Promise<{
+    line_count: number;
+    variant_count: number;
+    price_list_count: number;
+    pricing_module_present: boolean;
+  }> {
+    const q =
+      companyId != null && companyId !== ""
+        ? `?company_id=${encodeURIComponent(companyId)}`
+        : "";
+    const envelope = await apiGet(`${productCatalogPaths.pricingSummary(templateId)}${q}`);
+    return unwrapData(envelope);
+  },
+
+  async listQuantityBreaks(
+    templateId: string,
+    companyId?: string | null
+  ): Promise<Array<Record<string, unknown>>> {
+    const q =
+      companyId != null && companyId !== ""
+        ? `?company_id=${encodeURIComponent(companyId)}`
+        : "";
+    const envelope = await apiGet(`${productCatalogPaths.quantityBreaks(templateId)}${q}`);
+    return asArray(unwrapData(envelope));
+  },
+
+  async requestApproval(templateId: string, note?: string): Promise<ProductTemplateDto> {
+    const envelope = await apiPost(productCatalogPaths.requestApproval(templateId), {
+      note: note ?? null,
+    });
+    return unwrapData(envelope);
+  },
+
+  async approveTemplate(templateId: string, note?: string): Promise<ProductTemplateDto> {
+    const envelope = await apiPost(productCatalogPaths.approveTemplate(templateId), {
+      note: note ?? null,
+    });
+    return unwrapData(envelope);
+  },
+
+  async rejectTemplate(templateId: string, note?: string): Promise<ProductTemplateDto> {
+    const envelope = await apiPost(productCatalogPaths.rejectTemplate(templateId), {
+      note: note ?? null,
+    });
+    return unwrapData(envelope);
   },
 };
