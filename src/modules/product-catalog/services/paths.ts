@@ -32,4 +32,30 @@ export const productCatalogPaths = {
     `${PRODUCT_CATALOG_BASE}/attributes/${attributeId}/restore`,
   attributeForce: (attributeId: string) =>
     `${PRODUCT_CATALOG_BASE}/attributes/${attributeId}/force`,
+  // Additive links (backend settled APIs) — do not remove legacy paths above
+  manufacturingSummary: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/manufacturing-summary`,
+  bomVersions: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/bom-versions`,
+  productionOrders: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/production-orders`,
+  pricingSummary: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/pricing-summary`,
+  priceLines: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/price-lines`,
+  quantityBreaks: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/quantity-breaks`,
+  approvalStatuses: `${PRODUCT_CATALOG_BASE}/approval-statuses`,
+  requestApproval: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/request-approval`,
+  approveTemplate: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/approve`,
+  rejectTemplate: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/reject`,
+  companyScopes: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/company-scopes`,
+  companyOverlays: (variantId: string) =>
+    `${PRODUCT_CATALOG_BASE}/variants/${variantId}/company-overlays`,
+  effectiveCodes: (variantId: string) =>
+    `${PRODUCT_CATALOG_BASE}/variants/${variantId}/effective-codes`,
 } as const;
