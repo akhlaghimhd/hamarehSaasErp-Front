@@ -88,7 +88,7 @@ export function VariantsPanel({ template, onChanged }: Props) {
       setSelectedIds(new Set());
       setPage(1);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "╪ذ╪د╪▒┌»╪░╪د╪▒█î ┘ê╪د╪ص╪»┘ç╪د█î ┘╪▒┘ê╪┤ ┘╪د┘à┘ê┘┘é ╪ذ┘ê╪».");
+      toast.error(e instanceof Error ? e.message : "بارگذاری واحدهای فروش ناموفق بود.");
     } finally {
       setLoading(false);
     }
@@ -116,7 +116,7 @@ export function VariantsPanel({ template, onChanged }: Props) {
 
   const onSave = async () => {
     if (!form.sku.trim()) {
-      setFormError("SKU ╪د┘╪▓╪د┘à█î ╪د╪│╪ز.");
+      setFormError("SKU الزامی است.");
       return;
     }
     setSaving(true);
@@ -125,17 +125,17 @@ export function VariantsPanel({ template, onChanged }: Props) {
       const payload = formToPayload(form);
       if (editing) {
         await productCatalogService.updateVariant(editing.product_variant_id, payload);
-        toast.success("┘ê╪د╪ص╪» ┘╪▒┘ê╪┤ ╪ذ┘çظî╪▒┘ê╪▓ ╪┤╪».");
+        toast.success("واحد فروش به‌روزرسانی شد.");
       } else {
         await productCatalogService.createVariant(template.product_template_id, payload);
-        toast.success("┘ê╪د╪ص╪» ┘╪▒┘ê╪┤ ╪د█î╪ش╪د╪» ╪┤╪».");
+        toast.success("واحد فروش ایجاد شد.");
       }
       setShowForm(false);
       setEditing(null);
       await load();
       onChanged?.();
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : "╪░╪«█î╪▒┘ç ┘╪د┘à┘ê┘┘é ╪ذ┘ê╪».");
+      setFormError(e instanceof Error ? e.message : "ذخیره ناموفق بود.");
     } finally {
       setSaving(false);
     }
@@ -147,10 +147,10 @@ export function VariantsPanel({ template, onChanged }: Props) {
     setBusy(true);
     try {
       await productCatalogService.updateVariant(v.product_variant_id, { is_active: next });
-      toast.success(next ? "┘╪╣╪د┘ ╪┤╪»." : "╪║█î╪▒┘╪╣╪د┘ ╪┤╪».");
+      toast.success(next ? "فعال شد." : "غیرفعال شد.");
       await load();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "╪ز╪║█î█î╪▒ ┘ê╪╢╪╣█î╪ز ┘╪د┘à┘ê┘┘é ╪ذ┘ê╪».");
+      toast.error(e instanceof Error ? e.message : "تغییر وضعیت ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -161,12 +161,12 @@ export function VariantsPanel({ template, onChanged }: Props) {
     setBusy(true);
     try {
       await productCatalogService.deleteVariant(deleteTarget.product_variant_id);
-      toast.success("╪ذ┘ç ╪│╪╖┘ ╪ص╪░┘ ┘à┘╪ز┘é┘ ╪┤╪».");
+      toast.success("به سطل حذف منتقل شد.");
       setDeleteTarget(null);
       await load();
       onChanged?.();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "╪ص╪░┘ ┘╪د┘à┘ê┘┘é ╪ذ┘ê╪».");
+      toast.error(e instanceof Error ? e.message : "حذف ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -176,11 +176,11 @@ export function VariantsPanel({ template, onChanged }: Props) {
     setBusy(true);
     try {
       await productCatalogService.restoreVariant(v.product_variant_id);
-      toast.success("╪ذ╪د╪▓█î╪د╪ذ█î ╪┤╪».");
+      toast.success("بازیابی شد.");
       await load();
       onChanged?.();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "╪ذ╪د╪▓█î╪د╪ذ█î ┘╪د┘à┘ê┘┘é ╪ذ┘ê╪».");
+      toast.error(e instanceof Error ? e.message : "بازیابی ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -191,12 +191,12 @@ export function VariantsPanel({ template, onChanged }: Props) {
     setBusy(true);
     try {
       await productCatalogService.forceDeleteVariant(forceTarget.product_variant_id);
-      toast.success("╪ذ╪▒╪د█î ┘ç┘à█î╪┤┘ç ╪ص╪░┘ ╪┤╪».");
+      toast.success("برای همیشه حذف شد.");
       setForceTarget(null);
       await load();
       onChanged?.();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "╪ص╪░┘ ╪»╪د╪خ┘à ┘╪د┘à┘ê┘┘é ╪ذ┘ê╪».");
+      toast.error(e instanceof Error ? e.message : "حذف دائم ناموفق بود.");
     } finally {
       setBusy(false);
     }
@@ -250,14 +250,14 @@ export function VariantsPanel({ template, onChanged }: Props) {
     try {
       const res = await productCatalogService.generateVariants(template.product_template_id);
       toast.success(
-        `${toFaDigits(String(res.created))} ┘ê╪د╪ص╪» ╪│╪د╪«╪ز┘ç ╪┤╪»` +
-          (res.skipped ? ` (${toFaDigits(String(res.skipped))} ╪د╪▓ ┘é╪ذ┘ ╪ذ┘ê╪»)` : "")
+        `${toFaDigits(String(res.created))} واحد ساخته شد` +
+          (res.skipped ? ` (${toFaDigits(String(res.skipped))} از قبل بود)` : "")
       );
       setBucket("active");
       await load();
       onChanged?.();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "╪ز┘ê┘█î╪» ╪د╪▓ ┘ê█î┌ء┌»█îظî┘ç╪د ┘╪د┘à┘ê┘┘é ╪ذ┘ê╪».");
+      toast.error(e instanceof Error ? e.message : "تولید از ماتریس ناموفق بود.");
     } finally {
       setGenerating(false);
     }
@@ -267,30 +267,30 @@ export function VariantsPanel({ template, onChanged }: Props) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold">┘ê╪د╪ص╪»┘ç╪د█î ┘╪▒┘ê╪┤ (SKU)</p>
+          <p className="text-sm font-semibold">واحدهای فروش (SKU)</p>
           <p className="text-xs text-muted-foreground">
-            {loading ? "╪ذ╪د╪▒┌»╪░╪د╪▒█îظخ" : `${toFaDigits(String(rows.length))} ┘à┘ê╪▒╪»`}
+            {loading ? "بارگذاری…" : `${toFaDigits(String(rows.length))} مورد`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-lg border border-border/70 bg-muted/20 p-0.5">
             <Button type="button" size="sm" variant={bucket === "active" ? "secondary" : "ghost"} className="h-8 px-3 text-xs" onClick={() => setBucket("active")}>
-              ┘╪╣╪د┘
+              فعال
             </Button>
             <Button type="button" size="sm" variant={bucket === "trash" ? "secondary" : "ghost"} className="h-8 gap-1 px-3 text-xs" onClick={() => setBucket("trash")}>
               <Trash2 className="h-3 w-3" />
-              ╪│╪╖┘ ╪ص╪░┘
+              سطل حذف
             </Button>
           </div>
           {bucket === "active" && canCreate ? (
             <>
               <Button size="sm" variant="secondary" className="gap-1" disabled={generating} onClick={() => void generateFromMatrix()}>
                 {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                ╪ز┘ê┘█î╪» ╪د╪▓ ┘ê█î┌ء┌»█îظî┘ç╪د
+                تولید از ماتریس
               </Button>
               <Button size="sm" className="gap-1" onClick={startCreate}>
                 <Plus className="h-4 w-4" />
-                ╪س╪ذ╪ز ╪»╪│╪ز█î
+                واحد دستی
               </Button>
             </>
           ) : null}
@@ -300,10 +300,10 @@ export function VariantsPanel({ template, onChanged }: Props) {
       {showForm && bucket === "active" ? (
         <div className="space-y-4 rounded-xl border border-primary/25 bg-card p-4 shadow-sm">
           <div className="border-b border-border/50 pb-3">
-            <h4 className="text-sm font-semibold">{editing ? "┘ê█î╪▒╪د█î╪┤ ┘ê╪د╪ص╪» ┘╪▒┘ê╪┤" : "┘ê╪د╪ص╪» ┘╪▒┘ê╪┤ ╪ش╪»█î╪»"}</h4>
+            <h4 className="text-sm font-semibold">{editing ? "ویرایش واحد فروش" : "واحد فروش جدید"}</h4>
             <p className="text-xs text-muted-foreground">
-              ┘à╪ص╪╡┘ê┘: {template.name}{template.code ? ` ┬╖ ${template.code}` : ""}
-              {!editing ? " ظ¤ ╪ز╪▒┌ر█î╪ذ ┘ê█î┌ء┌»█î╪î SKU ┘ê ╪ذ╪د╪▒┌ر╪» ┘╛█î╪┤┘┘ç╪د╪» ┘à█îظî╪┤┘ê┘╪»." : ""}
+              محصول: {template.name}{template.code ? ` · ${template.code}` : ""}
+              {!editing ? " — ترکیب ماتریس، SKU و بارکد پیشنهاد می‌شوند." : ""}
             </p>
           </div>
 
@@ -318,26 +318,26 @@ export function VariantsPanel({ template, onChanged }: Props) {
           />
 
           <section className="space-y-3">
-            <h5 className="text-xs font-semibold text-muted-foreground">┘ç┘ê█î╪ز ┘ê ╪┤┘╪د╪│╪د█î█î</h5>
+            <h5 className="text-xs font-semibold text-muted-foreground">هویت و شناسایی</h5>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Label>SKU *</Label>
                   {!editing ? (
-                    <button type="button" className="text-[11px] text-primary hover:underline" onClick={() => { const sku = suggestSku(template.code || template.name || "SKU", rows); setForm((f) => ({ ...f, sku, barcode: suggestBarcode(sku, rows) })); }}>╪ز┘ê┘█î╪» ┘à╪ش╪»╪»</button>
+                    <button type="button" className="text-[11px] text-primary hover:underline" onClick={() => { const sku = suggestSku(template.code || template.name || "SKU", rows); setForm((f) => ({ ...f, sku, barcode: suggestBarcode(sku, rows) })); }}>تولید مجدد</button>
                   ) : null}
                 </div>
                 <Input className="font-mono" value={form.sku} onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>┘╪د┘à ┘┘à╪د█î╪┤█î</Label>
-                <Input value={form.nameOverride} onChange={(e) => setForm((f) => ({ ...f, nameOverride: e.target.value }))} placeholder="┘à╪س┘╪د┘ï ┘é╪▒┘à╪▓ ظ¤ █┤█▓" />
+                <Label>نام نمایشی</Label>
+                <Input value={form.nameOverride} onChange={(e) => setForm((f) => ({ ...f, nameOverride: e.target.value }))} placeholder="خالی = پیش‌فرض قالب" />
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label>╪ذ╪د╪▒┌ر╪»</Label>
+                  <Label>بارکد</Label>
                   {!editing ? (
-                    <button type="button" className="text-[11px] text-primary hover:underline" onClick={() => setForm((f) => ({ ...f, barcode: suggestBarcode(f.sku || template.code || "SKU", rows) }))}>╪ز┘ê┘█î╪» ┘à╪ش╪»╪»</button>
+                    <button type="button" className="text-[11px] text-primary hover:underline" onClick={() => setForm((f) => ({ ...f, barcode: suggestBarcode(f.sku || template.code || "SKU", rows) }))}>تولید مجدد</button>
                   ) : null}
                 </div>
                 <Input className="font-mono" value={form.barcode} onChange={(e) => setForm((f) => ({ ...f, barcode: e.target.value }))} />
@@ -346,11 +346,11 @@ export function VariantsPanel({ template, onChanged }: Props) {
           </section>
 
           <section className="space-y-2">
-            <h5 className="text-xs font-semibold text-muted-foreground">┘ê╪╢╪╣█î╪ز ┘ê ╪▒╪»█î╪د╪ذ█î</h5>
+            <h5 className="text-xs font-semibold text-muted-foreground">وضعیت و ردیابی</h5>
             <div className="flex flex-wrap gap-4 rounded-lg border border-border/60 bg-muted/15 px-3 py-3">
-              <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.isActive} onCheckedChange={(c) => setForm((f) => ({ ...f, isActive: !!c }))} />┘╪╣╪د┘</label>
-              <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.requiresBatch} onCheckedChange={(c) => setForm((f) => ({ ...f, requiresBatch: !!c }))} />╪ذ┌</label>
-              <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.requiresSerial} onCheckedChange={(c) => setForm((f) => ({ ...f, requiresSerial: !!c }))} />╪│╪▒█î╪د┘</label>
+              <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.isActive} onCheckedChange={(c) => setForm((f) => ({ ...f, isActive: !!c }))} />فعال</label>
+              <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.requiresBatch} onCheckedChange={(c) => setForm((f) => ({ ...f, requiresBatch: !!c }))} />بچ</label>
+              <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.requiresSerial} onCheckedChange={(c) => setForm((f) => ({ ...f, requiresSerial: !!c }))} />سریال</label>
             </div>
           </section>
 
@@ -364,133 +364,97 @@ export function VariantsPanel({ template, onChanged }: Props) {
             </>
           ) : (
             <p className="rounded-lg border border-dashed border-border/70 bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
-              ┘╛╪│ ╪د╪▓ ╪░╪«█î╪▒┘ç┘¤ ┘ê╪د╪ص╪» ┘╪▒┘ê╪┤╪î ╪»╪▒ ┘ê█î╪▒╪د█î╪┤ ┘à█îظî╪ز┘ê╪د┘█î╪» ┌»╪د┘╪▒█î ╪ز╪╡╪د┘ê█î╪▒ ╪▒╪د ┘à╪»█î╪▒█î╪ز ┌ر┘█î╪».
+              پس از ذخیرهٔ واحد فروش، در ویرایش می‌توانید گالری تصاویر را مدیریت کنید.
             </p>
           )}
 
           <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setFormMoreOpen((o) => !o)}>
-            {formMoreOpen ? "╪ذ╪│╪ز┘ ╪ش╪▓╪خ█î╪د╪ز ╪د┘╪ذ╪د╪▒╪î ╪د╪ذ╪╣╪د╪» ┘ê ┘╪▒┘ê╪┤" : "╪ش╪▓╪خ█î╪د╪ز ╪د┘╪ذ╪د╪▒╪î ╪د╪ذ╪╣╪د╪» ╪ذ╪│╪ز┘çظî╪ذ┘╪»█î ┘ê ┘╪▒┘ê╪┤"}
+            {formMoreOpen ? "بستن جزئیات انبار، ابعاد و فروش" : "جزئیات انبار، ابعاد بسته‌بندی و فروش"}
           </button>
 
           {formMoreOpen ? (
             <div className="space-y-4">
               <section className="space-y-3 rounded-lg border border-border/60 bg-muted/15 p-3">
-                <h5 className="text-xs font-semibold">╪د┘╪ذ╪د╪▒ ┘ê ╪د╪▒╪▓╪┤ظî┌»╪░╪د╪▒█î</h5>
+                <h5 className="text-xs font-semibold">انبار و ارزش‌گذاری</h5>
                 <label className="flex flex-wrap items-center gap-2 text-sm">
                   <Checkbox checked={form.isStockable} onCheckedChange={(c) => setForm((f) => ({ ...f, isStockable: !!c, valuationMethod: c ? f.valuationMethod || "2" : "" }))} />
-                  ┘é╪د╪ذ┘ ┘à┘ê╪ش┘ê╪»█îظî╪┤╪»┘
+                  قابل موجودی‌شدن
                 </label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>╪▒┘ê╪┤ ╪د╪▒╪▓╪┤ظî┌»╪░╪د╪▒█î</Label>
+                    <Label>روش ارزش‌گذاری</Label>
                     <Select value={form.valuationMethod || "none"} onValueChange={(v) => setForm((f) => ({ ...f, valuationMethod: v === "none" ? "" : v }))} disabled={!form.isStockable}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">ظ¤</SelectItem>
+                        <SelectItem value="none">—</SelectItem>
                         {VALUATION_OPTIONS.map((o) => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>┘ê╪د╪ص╪» ┘ê╪▓┘</Label>
+                    <Label>واحد وزن</Label>
                     <Select value={form.weightUom || "KG"} onValueChange={(v) => setForm((f) => ({ ...f, weightUom: v }))}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="KG">┌ر█î┘┘ê┌»╪▒┘à</SelectItem>
-                        <SelectItem value="G">┌»╪▒┘à</SelectItem>
-                        <SelectItem value="LB">┘╛┘ê┘╪»</SelectItem>
-                        <SelectItem value="OZ">╪د┘ê┘╪│</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5"><Label>┘ê╪▓┘ ╪«╪د┘╪╡</Label><Input type="number" min={0} step="any" value={form.weightNet} onChange={(e) => setForm((f) => ({ ...f, weightNet: e.target.value }))} /></div>
-                  <div className="space-y-1.5"><Label>┘ê╪▓┘ ┘╪د╪«╪د┘╪╡</Label><Input type="number" min={0} step="any" value={form.weightGross} onChange={(e) => setForm((f) => ({ ...f, weightGross: e.target.value }))} /></div>
-                </div>
-              </section>
-
-              <section className="space-y-3 rounded-lg border border-border/60 bg-muted/15 p-3">
-                <h5 className="text-xs font-semibold">╪د╪ذ╪╣╪د╪» ╪ذ╪│╪ز┘çظî╪ذ┘╪»█î</h5>
-                <div className="grid gap-3 sm:grid-cols-4">
-                  <div className="space-y-1.5"><Label>╪╖┘ê┘</Label><Input type="number" min={0} step="any" value={form.lengthVal} onChange={(e) => setForm((f) => ({ ...f, lengthVal: e.target.value }))} /></div>
-                  <div className="space-y-1.5"><Label>╪╣╪▒╪╢</Label><Input type="number" min={0} step="any" value={form.widthVal} onChange={(e) => setForm((f) => ({ ...f, widthVal: e.target.value }))} /></div>
-                  <div className="space-y-1.5"><Label>╪د╪▒╪ز┘╪د╪╣</Label><Input type="number" min={0} step="any" value={form.heightVal} onChange={(e) => setForm((f) => ({ ...f, heightVal: e.target.value }))} /></div>
-                  <div className="space-y-1.5">
-                    <Label>┘ê╪د╪ص╪»</Label>
-                    <Select value={form.dimensionUom || "CM"} onValueChange={(v) => setForm((f) => ({ ...f, dimensionUom: v }))}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="CM">╪│╪د┘╪ز█îظî┘à╪ز╪▒</SelectItem>
-                        <SelectItem value="MM">┘à█î┘█îظî┘à╪ز╪▒</SelectItem>
-                        <SelectItem value="M">┘à╪ز╪▒</SelectItem>
-                        <SelectItem value="IN">╪د█î┘┌</SelectItem>
+                        <SelectItem value="KG">کیلوگرم</SelectItem>
+                        <SelectItem value="G">گرم</SelectItem>
+                        <SelectItem value="LB">پوند</SelectItem>
+                        <SelectItem value="OZ">اونس</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                 </div>
-              </section>
-
-              <section className="space-y-3 rounded-lg border border-border/60 bg-muted/15 p-3">
-                <h5 className="text-xs font-semibold">┘é┘ê╪د╪╣╪» ┘╪▒┘ê╪┤</h5>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5"><Label>╪ص╪»╪د┘é┘ ╪│┘╪د╪▒╪┤</Label><Input type="number" min={0} step="any" value={form.minOrderQty} onChange={(e) => setForm((f) => ({ ...f, minOrderQty: e.target.value }))} /></div>
-                  <div className="space-y-1.5"><Label>┘à╪╢╪▒╪ذ ┘╪▒┘ê╪┤</Label><Input type="number" min={0} step="any" value={form.orderMultiple} onChange={(e) => setForm((f) => ({ ...f, orderMultiple: e.target.value }))} placeholder="┘à╪س┘╪د┘ï █▒█▓" /></div>
-                </div>
-              </section>
-
-              <section className="space-y-2 rounded-lg border border-border/60 bg-muted/15 p-3">
-                <h5 className="text-xs font-semibold">█î╪د╪»╪»╪د╪┤╪ز ╪»╪د╪«┘█î</h5>
-                <textarea className="min-h-[72px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} placeholder="╪ز┘ê╪╢█î╪ص ╪ذ╪▒╪د█î ╪د┘╪ذ╪د╪▒ █î╪د ┘╪▒┘ê╪┤ظخ" maxLength={2000} />
               </section>
             </div>
           ) : null}
 
           {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
-          <div className="flex gap-2 border-t border-border/50 pt-3">
-            <Button disabled={saving} onClick={() => void onSave()}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "╪░╪«█î╪▒┘ç"}</Button>
-            <Button variant="outline" disabled={saving} onClick={() => { setShowForm(false); setEditing(null); }}>╪د┘╪╡╪▒╪د┘</Button>
+          <div className="flex flex-wrap gap-2 border-t border-border/50 pt-3">
+            <Button disabled={saving} onClick={() => void onSave()}>{saving ? "…" : editing ? "ذخیره" : "ایجاد"}</Button>
+            <Button variant="outline" disabled={saving} onClick={() => { setShowForm(false); setEditing(null); }}>انصراف</Button>
           </div>
         </div>
       ) : null}
 
       {loading ? (
-        <Skeleton className="h-40 w-full rounded-xl" />
+        <div className="space-y-2">{[1,2,3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
       ) : rows.length === 0 ? (
-        <EmptyState title={bucket === "trash" ? "╪│╪╖┘ ╪ص╪░┘ ╪«╪د┘█î ╪د╪│╪ز" : "┘ê╪د╪ص╪» ┘╪▒┘ê╪┤█î ╪س╪ذ╪ز ┘╪┤╪»┘ç"} description={bucket === "active" ? "╪ذ╪د ╪ز┘ê┘█î╪» ╪د╪▓ ┘ê█î┌ء┌»█îظî┘ç╪د █î╪د ╪س╪ذ╪ز ╪»╪│╪ز█î ╪┤╪▒┘ê╪╣ ┌ر┘█î╪»." : undefined} />
+        <EmptyState title={bucket === "trash" ? "سطل حذف خالی است" : "واحد فروشی ثبت نشده"} description={bucket === "trash" ? "موردی در سطل نیست." : "از ماتریس تولید کنید یا واحد دستی بسازید."} />
       ) : (
         <VariantTableBlock
           rows={rows}
           bucket={bucket}
-          canUpdate={canUpdate}
-          canDelete={canDelete}
-          busy={busy}
           selectedIds={selectedIds}
           sortKey={sortKey}
-          pageSize={pageSize}
           page={page}
+          pageSize={pageSize}
+          busy={busy}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
           onSortKey={setSortKey}
-          onPageSize={(n) => { setPageSize(n); setPage(1); }}
           onPage={setPage}
+          onPageSize={setPageSize}
           onToggleSelect={toggleSelect}
           onToggleSelectPage={toggleSelectPage}
-          onBulkSetActive={(a) => void bulkSetActive(a)}
-          onBulkDelete={() => void bulkDelete()}
-          onToggleActive={(v) => void toggleActive(v)}
           onEdit={startEdit}
-          onDelete={setDeleteTarget}
+          onToggleActive={(v) => void toggleActive(v)}
+          onDelete={(v) => setDeleteTarget(v)}
           onRestore={(v) => void onRestore(v)}
-          onForce={setForceTarget}
+          onForceDelete={(v) => setForceTarget(v)}
+          onBulkActive={(a) => void bulkSetActive(a)}
+          onBulkDelete={() => void bulkDelete()}
         />
       )}
 
       <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>╪ص╪░┘ ┘ê╪د╪ص╪» ┘╪▒┘ê╪┤╪ا</DialogTitle>
-            <DialogDescription>SKU ┬س{deleteTarget?.sku}┬╗ ╪ذ┘ç ╪│╪╖┘ ╪ص╪░┘ ┘à█îظî╪▒┘ê╪».</DialogDescription>
+            <DialogTitle>حذف واحد فروش؟</DialogTitle>
+            <DialogDescription>SKU «{deleteTarget?.sku}» به سطل حذف می‌رود و قابل بازیابی است.</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setDeleteTarget(null)}>╪د┘╪╡╪▒╪د┘</Button>
-            <Button variant="destructive" disabled={busy} onClick={() => void onDelete()}>{busy ? "ظخ" : "╪ص╪░┘"}</Button>
+            <Button variant="outline" disabled={busy} onClick={() => setDeleteTarget(null)}>انصراف</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void onDelete()}>{busy ? "…" : "حذف"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -498,12 +462,12 @@ export function VariantsPanel({ template, onChanged }: Props) {
       <Dialog open={!!forceTarget} onOpenChange={(o) => !o && setForceTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>╪ص╪░┘ ╪»╪د╪خ┘à╪ا</DialogTitle>
-            <DialogDescription>SKU ┬س{forceTarget?.sku}┬╗ ╪ذ╪▒╪د█î ┘ç┘à█î╪┤┘ç ┘╛╪د┌ر ┘à█îظî╪┤┘ê╪».</DialogDescription>
+            <DialogTitle>حذف دائم؟</DialogTitle>
+            <DialogDescription>SKU «{forceTarget?.sku}» برای همیشه پاک می‌شود.</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setForceTarget(null)}>╪د┘╪╡╪▒╪د┘</Button>
-            <Button variant="destructive" disabled={busy} onClick={() => void onForceDelete()}>{busy ? "ظخ" : "╪ص╪░┘ ╪»╪د╪خ┘à"}</Button>
+            <Button variant="outline" disabled={busy} onClick={() => setForceTarget(null)}>انصراف</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void onForceDelete()}>{busy ? "…" : "حذف دائم"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
