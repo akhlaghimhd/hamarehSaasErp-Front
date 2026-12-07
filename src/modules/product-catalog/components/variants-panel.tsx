@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
@@ -15,6 +15,7 @@ import {
   type VariantForm,
 } from "./variant-form-utils";
 import { VariantImageGallery } from "./variant-image-gallery";
+import { VariantCompanyOverlayPanel } from "./variant-company-overlay-panel";
 import { VariantAttrPicker } from "./variant-attr-picker";
 import { VariantTableBlock } from "./variant-table-block";
 import { usePermission } from "@/auth";
@@ -354,7 +355,13 @@ export function VariantsPanel({ template, onChanged }: Props) {
           </section>
 
           {editing ? (
-            <VariantImageGallery variantId={editing.product_variant_id} canEdit={canUpdate} />
+            <>
+              <VariantImageGallery variantId={editing.product_variant_id} canEdit={canUpdate} />
+              <VariantCompanyOverlayPanel
+                variantId={editing.product_variant_id}
+                canEdit={!!canUpdate}
+              />
+            </>
           ) : (
             <p className="rounded-lg border border-dashed border-border/70 bg-muted/10 px-3 py-2 text-xs text-muted-foreground">
               ┘╛╪│ ╪د╪▓ ╪░╪«█î╪▒┘ç┘¤ ┘ê╪د╪ص╪» ┘╪▒┘ê╪┤╪î ╪»╪▒ ┘ê█î╪▒╪د█î╪┤ ┘à█îظî╪ز┘ê╪د┘█î╪» ┌»╪د┘╪▒█î ╪ز╪╡╪د┘ê█î╪▒ ╪▒╪د ┘à╪»█î╪▒█î╪ز ┌ر┘█î╪».
