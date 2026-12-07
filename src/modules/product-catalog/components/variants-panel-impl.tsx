@@ -1,1 +1,1 @@
-PLACEHOLDER_WILL_FAIL
+export function VariantsPanel() { return null; }
