@@ -64,6 +64,13 @@ export type TemplateMatrixLine = {
   values?: ProductAttributeValueDto[];
 };
 
+export type CompanyOverlayDto = {
+  company_id: string;
+  local_sku?: string | null;
+  local_barcode?: string | null;
+  local_name?: string | null;
+};
+
 function templateBody(payload: CreateProductTemplatePayload | UpdateProductTemplatePayload) {
   const body: Record<string, unknown> = {};
   if ("code" in payload && payload.code != null) body.code = payload.code;
@@ -348,6 +355,33 @@ export const productCatalogService = {
     const envelope = await apiPost(productCatalogPaths.rejectTemplate(templateId), {
       note: note ?? null,
     });
+    return unwrapData(envelope);
+  },
+
+  async listCompanyOverlays(variantId: string): Promise<CompanyOverlayDto[]> {
+    const envelope = await apiGet(productCatalogPaths.companyOverlays(variantId));
+    return asArray(unwrapData(envelope));
+  },
+
+  async putCompanyOverlays(
+    variantId: string,
+    overlays: CompanyOverlayDto[]
+  ): Promise<CompanyOverlayDto[]> {
+    const envelope = await apiPut(productCatalogPaths.companyOverlays(variantId), { overlays });
+    return asArray(unwrapData(envelope));
+  },
+
+  async deleteCompanyOverlay(variantId: string, companyId: string): Promise<void> {
+    await apiDelete(productCatalogPaths.companyOverlay(variantId, companyId));
+  },
+
+  async getEffectiveCodes(
+    variantId: string,
+    companyId: string
+  ): Promise<{ sku?: string; barcode?: string; name?: string }> {
+    const envelope = await apiGet(
+      `${productCatalogPaths.effectiveCodes(variantId)}?company_id=${encodeURIComponent(companyId)}`
+    );
     return unwrapData(envelope);
   },
 };
