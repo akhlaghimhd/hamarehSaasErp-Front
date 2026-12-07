@@ -5,7 +5,7 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { productCatalogService } from "../services/product-catalog-service";
 import type { ProductTemplateDto } from "../types";
 import { Button } from "@/shared/components/ui/button";
-import { toFaDigits } from "@/shared/lib/format";
+import { toFaDigits } from "@/shared/lib/utils";
 
 type BreakRow = {
   product_variant_id?: string;
@@ -22,15 +22,6 @@ function pickStr(r: Record<string, unknown>, keys: string[]): string {
   for (const k of keys) {
     const v = r[k];
     if (v != null && String(v) !== "") return String(v);
-  }
-  return "—";
-}
-
-function pickNum(r: Record<string, unknown>, keys: string[]): string {
-  for (const k of keys) {
-    const v = r[k];
-    if (typeof v === "number" && Number.isFinite(v)) return toFaDigits(String(v));
-    if (typeof v === "string" && v.trim() !== "") return toFaDigits(v);
   }
   return "—";
 }
