@@ -69,6 +69,14 @@ const ProductPricingPanel = dynamic(
   { ssr: false, loading: () => <TabPanelSkeleton /> }
 );
 
+const ProductQuantityBreaksPanel = dynamic(
+  () =>
+    import("../components/product-quantity-breaks-panel").then(
+      (m) => m.ProductQuantityBreaksPanel
+    ),
+  { ssr: false, loading: () => <TabPanelSkeleton /> }
+);
+
 const ProductLinksPanel = dynamic(
   () => import("../components/product-links-panel").then((m) => m.ProductLinksPanel),
   { ssr: false, loading: () => <TabPanelSkeleton /> }
@@ -301,7 +309,12 @@ export function ProductDetailPage() {
             <VariantsPanel template={template} />
           </div>
         ) : null}
-        {tab === "pricing" ? <ProductPricingPanel template={template} /> : null}
+        {tab === "pricing" ? (
+          <div className="space-y-4">
+            <ProductQuantityBreaksPanel template={template} />
+            <ProductPricingPanel template={template} />
+          </div>
+        ) : null}
         {tab === "links" ? (
           <div className="rounded-xl border border-border/70 bg-card p-5">
             <ProductLinksPanel
