@@ -56,6 +56,8 @@ export const productCatalogPaths = {
     `${PRODUCT_CATALOG_BASE}/templates/${templateId}/company-scopes`,
   companyOverlays: (variantId: string) =>
     `${PRODUCT_CATALOG_BASE}/variants/${variantId}/company-overlays`,
+  companyOverlay: (variantId: string, companyId: string) =>
+    `${PRODUCT_CATALOG_BASE}/variants/${variantId}/company-overlays/${companyId}`,
   effectiveCodes: (variantId: string) =>
     `${PRODUCT_CATALOG_BASE}/variants/${variantId}/effective-codes`,
 } as const;
