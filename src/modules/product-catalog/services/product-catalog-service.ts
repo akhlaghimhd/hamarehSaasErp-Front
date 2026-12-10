@@ -2,6 +2,8 @@ import { apiDelete, apiGet, apiPost, apiPut } from "@/api";
 import type { ApiSuccessResponse } from "@/api/types";
 import { productCatalogPaths } from "./paths";
 import type {
+  BundleComponentDto,
+  BundleExpandLineDto,
   CreateProductTemplatePayload,
   CreateProductVariantPayload,
   ProductCategoryDto,
@@ -383,5 +385,36 @@ export const productCatalogService = {
       `${productCatalogPaths.effectiveCodes(variantId)}?company_id=${encodeURIComponent(companyId)}`
     );
     return unwrapData(envelope);
+  },
+
+  async listBundleComponents(templateId: string): Promise<BundleComponentDto[]> {
+    const envelope = await apiGet(productCatalogPaths.bundleComponents(templateId));
+    return asArray(unwrapData(envelope));
+  },
+
+  async syncBundleComponents(
+    templateId: string,
+    components: Array<{
+      component_variant_id: string;
+      qty?: number;
+      sort_order?: number;
+      is_optional?: boolean;
+    }>
+  ): Promise<BundleComponentDto[]> {
+    const envelope = await apiPut(productCatalogPaths.bundleComponents(templateId), { components });
+    return asArray(unwrapData(envelope));
+  },
+
+  async expandBundle(
+    templateId: string,
+    opts?: { qty?: number; include_optional?: boolean }
+  ): Promise<BundleExpandLineDto[]> {
+    const params: Record<string, string | number | boolean> = {};
+    if (opts?.qty != null) params.qty = opts.qty;
+    if (opts?.include_optional != null) params.include_optional = opts.include_optional ? 1 : 0;
+    const envelope = await apiGet(productCatalogPaths.bundleExpand(templateId), {
+      params: Object.keys(params).length ? params : undefined,
+    });
+    return asArray(unwrapData(envelope));
   },
 };
