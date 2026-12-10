@@ -159,3 +159,32 @@ export const FULFILLMENT_OPTIONS = [
   { value: 4, label: "اشتراک" },
   { value: 5, label: "بسته ترکیبی" },
 ] as const;
+
+/** Bundle composition row (PC-DEBT-A03 / S1). */
+export type BundleComponentDto = {
+  product_bundle_component_id?: string;
+  component_variant_id: string;
+  qty: number;
+  sort_order?: number;
+  is_optional?: boolean;
+  sku?: string | null;
+  name?: string | null;
+  component_template_id?: string | null;
+  default_fulfillment_profile?: number | null;
+  is_license?: boolean;
+  is_digital?: boolean;
+  is_stockable?: boolean;
+};
+
+export type BundleExpandLineDto = {
+  component_variant_id: string;
+  parent_template_id: string;
+  qty: number;
+  is_optional?: boolean;
+  sku?: string | null;
+  name?: string | null;
+  fulfillment_profile?: number | null;
+  is_license?: boolean;
+  is_digital?: boolean;
+  is_stockable?: boolean;
+};
