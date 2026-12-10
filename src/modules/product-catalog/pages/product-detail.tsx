@@ -32,12 +32,13 @@ import {
 const PERM_VIEW = "product-catalog.template.view";
 const PERM_UPDATE = "product-catalog.template.update";
 
-type TabId = "overview" | "attributes" | "variants" | "pricing" | "links";
+type TabId = "overview" | "attributes" | "variants" | "bundle" | "pricing" | "links";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "کلیات" },
   { id: "attributes", label: "ویژگی‌ها" },
   { id: "variants", label: "واحدهای فروش" },
+  { id: "bundle", label: "بسته" },
   { id: "pricing", label: "قیمت" },
   { id: "links", label: "لینک‌ها" },
 ];
@@ -79,6 +80,11 @@ const ProductQuantityBreaksPanel = dynamic(
 
 const ProductLinksPanel = dynamic(
   () => import("../components/product-links-panel").then((m) => m.ProductLinksPanel),
+  { ssr: false, loading: () => <TabPanelSkeleton /> }
+);
+
+const ProductBundlePanel = dynamic(
+  () => import("../components/product-bundle-panel").then((m) => m.ProductBundlePanel),
   { ssr: false, loading: () => <TabPanelSkeleton /> }
 );
 
@@ -259,7 +265,7 @@ export function ProductDetailPage() {
       </div>
 
       <div className="flex flex-wrap gap-1 border-b border-border/60 pb-px">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.id !== "bundle" || !!template.is_bundle).map((t) => (
           <button
             key={t.id}
             type="button"
@@ -308,6 +314,9 @@ export function ProductDetailPage() {
           <div className="rounded-xl border border-border/70 bg-card p-5">
             <VariantsPanel template={template} />
           </div>
+        ) : null}
+        {tab === "bundle" ? (
+          <ProductBundlePanel template={template} />
         ) : null}
         {tab === "pricing" ? (
           <div className="space-y-4">
