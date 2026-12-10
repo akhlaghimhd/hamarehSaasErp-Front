@@ -60,4 +60,8 @@ export const productCatalogPaths = {
     `${PRODUCT_CATALOG_BASE}/variants/${variantId}/company-overlays/${companyId}`,
   effectiveCodes: (variantId: string) =>
     `${PRODUCT_CATALOG_BASE}/variants/${variantId}/effective-codes`,
+  bundleComponents: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/bundle-components`,
+  bundleExpand: (templateId: string) =>
+    `${PRODUCT_CATALOG_BASE}/templates/${templateId}/bundle-expand`,
 } as const;
